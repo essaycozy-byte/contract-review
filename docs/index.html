@@ -27,6 +27,8 @@ header h1{font-size:18px;margin:0;font-weight:700;white-space:nowrap}
 .tabs{display:flex;gap:6px;flex:1 1 160px;overflow-x:auto}
 .tab{border:0;border-radius:8px 8px 0 0;background:rgba(255,255,255,.22);color:#fff;padding:7px 12px;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis;min-height:36px}
 .tab.on{background:#fff;color:var(--skyd);font-weight:700}
+.tab{display:inline-flex;align-items:center;gap:6px}.tab .x{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;font-size:14px;line-height:1;opacity:.75}.tab .x:hover{background:rgba(0,0,0,.12);opacity:1}
+.tab .tn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px}
 .hbtn{border:1px solid rgba(255,255,255,.7);background:transparent;color:#fff;border-radius:8px;padding:7px 12px;min-height:40px;white-space:nowrap}
 .hbtn.solid{background:#fff;color:var(--skyd);border-color:#fff;font-weight:700}
 .hbtn:disabled{opacity:.5;cursor:default}
@@ -120,6 +122,7 @@ td.item{font-weight:700;white-space:nowrap}
 </head><body>
 <header>
   <h1>계약서 AI 검토</h1>
+  <button class="hbtn solid" id="newBtn" type="button">＋ 새 검토</button>
   <div class="tabs" id="tabs"></div>
   <select id="docType" aria-label="문서 유형"></select>
   <select id="persp" aria-label="검토 관점"></select>
@@ -285,9 +288,24 @@ async function addDoc(name,data,saved){
   if(!pages.join('').trim())toast('텍스트가 없는 PDF(스캔본)입니다. AI 검토는 텍스트 PDF만 됩니다.');
 }
 function renderTabs(){
-  $('#tabs').innerHTML=docs.map((d,i)=>`<button class="tab${i===cur?' on':''}" data-i="${i}" title="${esc(d.name)}">${esc(d.name)}</button>`).join('');
+  $('#tabs').innerHTML=docs.map((d,i)=>`<div class="tab${i===cur?' on':''}" data-i="${i}" title="${esc(d.name)}" role="button" tabindex="0"><span class="tn">${esc(d.name)}</span><span class="x" data-close="${i}" title="닫기" aria-label="닫기">×</span></div>`).join('');
 }
-$('#tabs').addEventListener('click',async e=>{const b=e.target.closest('.tab');if(!b)return;cur=+b.dataset.i;renderTabs();await showPage(D().page);renderChat();renderCk()});
+const EMPTY_HTML=$('#stage').innerHTML;
+function showHome(){
+  cur=-1;renderTok++;renderTabs();$('#stage').innerHTML=EMPTY_HTML;
+  $('#pgno').value='';$('#pgtot').textContent='/ 0';$('#zv').textContent='';
+  renderChat();renderCk();updBtns();renderHist();
+}
+async function switchTo(i){cur=i;renderTabs();await showPage(D().page);renderChat();renderCk();updBtns()}
+$('#tabs').addEventListener('click',async e=>{
+  const x=e.target.closest('[data-close]');
+  if(x){const i=+x.dataset.close;const wasCur=i===cur;docs.splice(i,1);
+    if(!docs.length){showHome();return}
+    if(wasCur){await switchTo(Math.max(0,i-1));}else{if(cur>i)cur--;renderTabs()}
+    return}
+  const b=e.target.closest('.tab');if(!b)return;await switchTo(+b.dataset.i)});
+$('#tabs').addEventListener('keydown',e=>{if(e.key==='Enter'){const b=e.target.closest('.tab');if(b)switchTo(+b.dataset.i)}});
+$('#newBtn').onclick=showHome;
 
 function showText(d,hl){
   $('#pgno').value=1;$('#pgtot').textContent='/ 1';$('#zv').textContent='텍스트';
