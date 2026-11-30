@@ -87,6 +87,13 @@ td.item{font-weight:700;white-space:nowrap}
 .banner{background:light-dark(#fff4e0,#3a2c12);color:light-dark(#7a4b00,#f5c26b);font-size:13px;padding:8px 14px;display:none}
  .codebar{display:none;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 14px;background:var(--skyl);font-size:14px}
 .codebar input{border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:16px;background:var(--panel);width:220px}
+.hist{position:fixed;top:64px;right:max(2vw,14px);width:min(460px,calc(100vw - 28px));max-height:70vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.2);z-index:20;padding:14px 16px}
+.hhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}.hhead b{font-size:16px}.hhead .mut{flex:1}
+.hitem{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding:10px 0}
+.hitem .hinfo{flex:1;text-align:left;border:0;background:transparent;padding:0;color:var(--ink)}
+.hitem .hinfo b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hitem .hdel{border:1px solid var(--line);background:var(--panel);border-radius:8px;min-height:36px;padding:0 10px;font-size:13px;color:var(--hi)}
+#recent{text-align:left;margin-top:16px}#recent .hitem:first-child{border-top:0}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#16202a;color:#fff;padding:8px 16px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
 @media(max-width:900px){main{display:block;overflow:auto}.viewer{height:62vh;border-right:0;border-bottom:1px solid var(--line)}.side{min-height:80vh}.pane{max-height:none}}
@@ -101,10 +108,12 @@ td.item{font-weight:700;white-space:nowrap}
     <option value="수급인(시공사)">관점: 수급인(시공사)</option>
     <option value="도급인(시행사·발주자)">관점: 도급인(시행사)</option>
   </select>
+  <button class="hbtn" id="histBtn" type="button">검토 기록</button>
   <label class="hbtn" for="file" style="display:inline-flex;align-items:center">PDF 올리기</label>
   <input id="file" type="file" accept="application/pdf" multiple hidden>
   <button class="hbtn solid" id="runCk" disabled>주요 조건 검토</button>
 </header>
+<div class="hist" id="hist" hidden><div class="hhead"><b>검토 기록</b><span class="mut">이 PC의 이 브라우저에만 저장됩니다</span><button class="lbtn" id="histClose" type="button">닫기</button></div><div id="histList"></div></div>
 <div class="banner" id="banner"></div>
 <form class="codebar" id="codebar"><label for="code">접속코드</label><input id="code" type="password" autocomplete="off" placeholder="법무팀에서 받은 접속코드"><button class="lbtn p">확인</button><span class="mut" id="codemsg"></span></form>
 <main>
@@ -116,7 +125,7 @@ td.item{font-weight:700;white-space:nowrap}
       <button id="zout" aria-label="축소">－</button><span class="mut" id="zv">100%</span><button id="zin" aria-label="확대">＋</button>
       <button id="fit" style="padding:0 10px">폭 맞춤</button>
     </div>
-    <div class="stage" id="stage"><div class="empty" id="vempty"><p><b>검토할 계약서 PDF를 올려 주세요</b></p><p>이 영역에 파일을 끌어다 놓거나 아래 버튼을 누르세요.</p><p><label class="lbtn p" for="file" style="display:inline-flex;align-items:center;cursor:pointer">PDF 선택</label></p><p class="mut">텍스트가 있는 PDF만 AI 검토가 됩니다(스캔본 제외).</p></div></div>
+    <div class="stage" id="stage"><div class="empty" id="vempty"><p><b>검토할 계약서 PDF를 올려 주세요</b></p><p>이 영역에 파일을 끌어다 놓거나 아래 버튼을 누르세요.</p><p><label class="lbtn p" for="file" style="display:inline-flex;align-items:center;cursor:pointer">PDF 선택</label></p><p class="mut">텍스트가 있는 PDF만 AI 검토가 됩니다(스캔본 제외).</p><div id="recent"></div></div></div>
   </section>
   <section class="side">
     <div class="stabs" role="tablist">
@@ -176,16 +185,56 @@ function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clea
 function now(){const d=new Date();return d.toLocaleString('ko-KR',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})}
 const D=()=>docs[cur];
 
-async function addDoc(name,data){
+// ---------- 검토 기록 (브라우저 IndexedDB) ----------
+let idb=null;
+function openDB(){return new Promise(r=>{try{const q=indexedDB.open('contract-review',1);q.onupgradeneeded=()=>q.result.createObjectStore('docs',{keyPath:'id'});q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}})}
+function tx(mode,fn){return new Promise(r=>{if(!idb)return r(null);try{const t=idb.transaction('docs',mode),st=t.objectStore('docs');const q=fn(st);t.oncomplete=()=>r(q&&q.result);t.onerror=()=>r(null)}catch(e){r(null)}})}
+async function persist(d){
+  if(!idb||!d)return;
+  const rec={id:d.id,name:d.name,bytes:d.bytes,chat:d.chat.filter(m=>!m.pending),ck:d.ck&&!d.ck.pending?d.ck:null,persp:$('#persp').value,savedAt:Date.now()};
+  const ok=await tx('readwrite',st=>st.put(rec));renderHist();
+}
+async function listHist(){const all=await tx('readonly',st=>st.getAll());return(all||[]).sort((a,b)=>b.savedAt-a.savedAt)}
+function fmtDate(t){return new Date(t).toLocaleString('ko-KR',{year:'2-digit',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})}
+function histHTML(list){
+  if(!list.length)return '<p class="mut">저장된 기록이 없습니다.</p>';
+  return list.map(h=>{const q=(h.chat||[]).filter(m=>m.role==='user').length;
+    return `<div class="hitem"><button class="hinfo" data-open="${esc(h.id)}"><b>${esc(h.name)}</b><span class="mut">${esc(fmtDate(h.savedAt))} · 질문 ${q}개${h.ck&&h.ck.rows?' · 조건 검토표 있음':''}</span></button><button class="hdel" data-del="${esc(h.id)}">삭제</button></div>`}).join('');
+}
+async function renderHist(){
+  const list=await listHist();
+  $('#histList').innerHTML=histHTML(list)+(list.length?'<p style="margin-top:10px"><button class="lbtn" id="histClear" type="button">기록 전체 삭제</button></p>':'');
+  const rc=$('#recent');if(rc)rc.innerHTML=list.length?'<p class="mut" style="margin:0 0 4px">최근 검토 기록</p>'+histHTML(list.slice(0,5)):'';
+}
+async function openHist(id){
+  const i=docs.findIndex(x=>x.id===id);
+  if(i>=0){cur=i;renderTabs();await showPage(D().page);renderChat();renderCk();return}
+  const h=await tx('readonly',st=>st.get(id));if(!h){toast('기록을 찾을 수 없습니다');return}
+  if(h.persp)$('#persp').value=h.persp;
+  await addDoc(h.name,h.bytes,h);
+}
+async function histClick(e){
+  const o=e.target.closest('[data-open]'),dl=e.target.closest('[data-del]');
+  if(o){$('#hist').hidden=true;openHist(o.dataset.open)}
+  else if(dl){const id=dl.dataset.del;await tx('readwrite',st=>st.delete(id));const i=docs.findIndex(x=>x.id===id);if(i>=0)docs[i].id='d'+Date.now()+Math.random();renderHist();toast('기록을 삭제했습니다')}
+  else if(e.target.id==='histClear'){const list=await listHist();for(const h of list)await tx('readwrite',st=>st.delete(h.id));docs.forEach(d=>d.id='d'+Date.now()+Math.random());renderHist();toast('기록을 모두 삭제했습니다')}
+}
+$('#histList').addEventListener('click',histClick);
+$('#stage').addEventListener('click',e=>{if(e.target.closest('#recent'))histClick(e)});
+$('#histBtn').onclick=()=>{const h=$('#hist');h.hidden=!h.hidden;if(!h.hidden)renderHist()};
+$('#histClose').onclick=()=>{$('#hist').hidden=true};
+
+async function addDoc(name,data,saved){
+  const bytes=data.slice();
   const pdf=await pdfjsLib.getDocument({data,CMapReaderFactory:B64CMap,isEvalSupported:false}).promise;
-  const d={name,pdf,pages:null,page:1,chat:[],ck:null};docs.push(d);
+  const d={id:saved?saved.id:'d'+Date.now()+Math.random().toString(36).slice(2,6),name,bytes,pdf,pages:null,page:1,chat:saved&&saved.chat||[],ck:saved&&saved.ck||null};docs.push(d);
   cur=docs.length-1;renderTabs();fitMode=true;await showPage(1);renderChat();renderCk();updBtns();
   const pages=[];
   for(let i=1;i<=pdf.numPages;i++){
     const tc=await(await pdf.getPage(i)).getTextContent();
     pages.push(tc.items.map(it=>it.str+(it.hasEOL?'\n':'')).join('').replace(/[ \t]+\n/g,'\n'));
   }
-  d.pages=pages;updBtns();
+  d.pages=pages;updBtns();persist(d);
   if(!pages.join('').trim())toast('텍스트가 없는 PDF(스캔본)입니다. AI 검토는 텍스트 PDF만 됩니다.');
 }
 function renderTabs(){
@@ -316,7 +365,7 @@ async function ask(q){
   }catch(err){
     Object.assign(pend,{pending:false,t:now(),err:errMsg(err,'답변을 받지 못했습니다. 다시 시도해 주세요.')});
   }
-  busy=false;updBtns();renderChat();
+  busy=false;updBtns();renderChat();persist(d);
 }
 $('#ask').addEventListener('submit',e=>{e.preventDefault();const q=$('#q').value;$('#q').value='';ask(q)});
 $('#q').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#ask').requestSubmit()}});
@@ -373,7 +422,7 @@ async function runCk(){
     if(!rows.length)throw{code:'format',truncated:r.truncated,raw:String(r.text||'').slice(0,800)};
     d.ck={rows,t:now(),persp,partial:partial&&rows.length<items.length};
   }catch(err){d.ck={err:errMsg(err,'검토 결과를 받지 못했습니다. 다시 실행해 주세요.'),raw:err&&err.raw}}
-  clearInterval(ckTimer);busy=false;updBtns();renderCk();
+  clearInterval(ckTimer);busy=false;updBtns();renderCk();persist(d);
 }
 $('#runCk').onclick=runCk;
 $('#codebar').addEventListener('submit',e=>{e.preventDefault();const v=$('#code').value.trim();if(!v)return;accessCode=v;try{localStorage.setItem('access-code',v)}catch(er){}$('#code').value='';$('#codebar').style.display='none';updBtns();renderCk();toast('접속코드를 저장했습니다')});
@@ -385,6 +434,7 @@ function updBtns(){const ok=aiReady()&&!!D()&&!!D().pages&&!busy;$('#send').disa
 
 (async()=>{
   if(!window.pdfjsLib){$('#vempty').textContent='PDF 뷰어를 불러오지 못했습니다.';return}
+  idb=await openDB();renderHist();
 
 })();
 (async()=>{
