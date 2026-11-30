@@ -94,6 +94,20 @@ td.item{font-weight:700;white-space:nowrap}
 .hitem .hinfo b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hitem .hdel{border:1px solid var(--line);background:var(--panel);border-radius:8px;min-height:36px;padding:0 10px;font-size:13px;color:var(--hi)}
 #recent{text-align:left;margin-top:16px}#recent .hitem:first-child{border-top:0}
+.bank{position:fixed;inset:0;background:rgba(10,20,30,.45);z-index:30;display:flex;justify-content:center;align-items:flex-start;padding:4vh 2vw}
+.bank[hidden]{display:none}
+.bankin{background:var(--panel);border-radius:14px;width:min(1240px,100%);max-height:92vh;overflow:auto;padding:18px 20px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.bhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}.bhead h2{margin:0;font-size:20px}.bhead .mut{flex:1}
+.bfilt{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.bfilt select,.bfilt input[type=search]{border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-height:40px;background:var(--panel);font-size:15px}
+.bfilt input[type=search]{flex:1;min-width:180px}
+.bgrp{font-size:15px;font-weight:700;color:var(--skyd);margin:16px 0 4px}
+.doclink{border:0;background:transparent;color:var(--skyd);text-decoration:underline;padding:0;text-align:left}
+.conf{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:var(--skyd);border-radius:6px;padding:0 6px;margin-right:4px;vertical-align:1px}
+.ai0{display:block;font-size:12px;color:var(--mut);margin-top:4px}
+.opedit textarea{width:100%;min-height:80px;border:1px solid var(--sky);border-radius:8px;padding:8px;font-size:15px;background:var(--panel)}
+.obtn{border:1px solid var(--line);background:var(--panel);border-radius:6px;font-size:12px;padding:2px 8px;margin-top:6px;min-height:28px}
+.refopt{font-size:13px;display:flex;gap:6px;align-items:center;margin:0 0 10px}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#16202a;color:#fff;padding:8px 16px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
 @media(max-width:900px){main{display:block;overflow:auto}.viewer{height:62vh;border-right:0;border-bottom:1px solid var(--line)}.side{min-height:80vh}.pane{max-height:none}}
@@ -109,11 +123,16 @@ td.item{font-weight:700;white-space:nowrap}
     <option value="도급인(시행사·발주자)">관점: 도급인(시행사)</option>
   </select>
   <button class="hbtn" id="histBtn" type="button">검토 기록</button>
+  <button class="hbtn" id="bankBtn" type="button">의견 모음</button>
   <label class="hbtn" for="file" style="display:inline-flex;align-items:center">PDF 올리기</label>
   <input id="file" type="file" accept="application/pdf" multiple hidden>
   <button class="hbtn solid" id="runCk" disabled>주요 조건 검토</button>
 </header>
 <div class="hist" id="hist" hidden><div class="hhead"><b>검토 기록</b><span class="mut">이 PC의 이 브라우저에만 저장됩니다</span><button class="lbtn" id="histClose" type="button">닫기</button></div><div id="histList"></div></div>
+<div class="bank" id="bank" hidden><div class="bankin">
+  <div class="bhead"><h2>검토 의견 모음</h2><span class="mut" id="bankCount"></span><button class="lbtn" id="bankCopy" type="button">표 복사(엑셀용)</button><button class="lbtn" id="bankClose" type="button">닫기</button></div>
+  <div class="bfilt"><select id="bItem" aria-label="항목"><option value="">전체 항목</option></select><select id="bRisk" aria-label="리스크"><option value="">전체 리스크</option><option>높음</option><option>중간</option><option>낮음</option><option>해당없음</option></select><input id="bQ" type="search" placeholder="계약서명·내용·의견 검색" aria-label="검색"><label class="mut"><input type="checkbox" id="bConf"> 법무 확정 의견만</label></div>
+  <div id="bankBody"></div><p class="note">이 PC의 이 브라우저에 저장된 검토 기록을 모은 것입니다.</p></div></div>
 <div class="banner" id="banner"></div>
 <form class="codebar" id="codebar"><label for="code">접속코드</label><input id="code" type="password" autocomplete="off" placeholder="법무팀에서 받은 접속코드"><button class="lbtn p">확인</button><span class="mut" id="codemsg"></span></form>
 <main>
@@ -373,6 +392,12 @@ $('#q').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isCom
 // ---------- 주요 조건 검토 ----------
 const RISK={'높음':'r-hi','중간':'r-md','낮음':'r-lo'};
 let editing=false;
+let opEditing=-1;
+function opCell(r,ri){
+  if(opEditing===ri)return `<div class="opedit"><textarea id="opText">${esc(r.final||r.opinion)}</textarea><button class="obtn" data-opsave="${ri}">확정 저장</button> <button class="obtn" data-opcancel="1">취소</button>${r.final?` <button class="obtn" data-opclear="${ri}">확정 해제</button>`:''}</div>`;
+  if(r.final)return `<span class="conf">법무 확정</span>${esc(r.final)}<span class="ai0">AI 원안: ${esc(r.opinion)}</span><button class="obtn" data-opedit="${ri}">수정</button>`;
+  return `${esc(r.opinion)}<br><button class="obtn" data-opedit="${ri}">의견 수정·확정</button>`;
+}
 function renderCk(){
   const d=D();const el=$('#ck');if(!d){el.innerHTML='';return}
   const head=`<div class="ckhead"><h2>주요 조건 검토표</h2>
@@ -382,11 +407,12 @@ function renderCk(){
   const edit=editing?`<div class="edit"><p class="mut">한 줄에 한 항목씩 적으세요. 이 브라우저에 저장됩니다.</p><textarea id="ckItems">${esc(items.join('\n'))}</textarea>
     <p><button class="lbtn" id="ckSave">저장</button> <button class="lbtn" id="ckReset">기본값으로</button></p></div>`:'';
   let body='';
-  if(!d.ck)body=`<p class="mut">법무팀 체크리스트 ${items.length}개 항목을 한 번에 검토해 표로 정리합니다. 검토 관점은 상단에서 고를 수 있습니다(현재: ${esc($('#persp').value)}).</p>`;
+  const refLine=`<label class="refopt"><input type="checkbox" id="useRef" ${useRef?'checked':''}> 검토할 때 지난 <b>법무 확정 의견</b> 참고 <span class="mut">(같은 항목 최근 3건)</span></label>`;
+  if(!d.ck)body=refLine+`<p class="mut">법무팀 체크리스트 ${items.length}개 항목을 한 번에 검토해 표로 정리합니다. 검토 관점은 상단에서 고를 수 있습니다(현재: ${esc($('#persp').value)}).</p>`;
   else if(d.ck.pending)body=`<p><span class="dots"></span> <span class="mut" id="ckSec"></span></p><p class="mut">문서 길이에 따라 1~3분쯤 걸립니다. 창을 닫지 마세요.</p>`;
   else if(d.ck.err)body=`<p>${esc(d.ck.err)}</p>${d.ck.raw?`<details><summary class="mut">AI가 보낸 원문 보기</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(d.ck.raw)}</pre></details>`:''}`;
-  else body=`<p class="mut">${esc(d.ck.t)} · 관점: ${esc(d.ck.persp)}${d.ck.partial?' · 답변이 잘려 '+d.ck.rows.length+'개 항목만 받았습니다':''}</p><table class="stack"><thead><tr><th>항목</th><th>계약 내용</th><th>리스크</th><th>검토의견</th><th>근거</th></tr></thead><tbody>${
-    d.ck.rows.map((r,ri)=>`<tr><td class="item">${esc(r.item)}</td><td>${esc(r.summary)}</td><td><span class="risk ${RISK[r.risk]||'r-na'}">${esc(r.risk||'해당없음')}</span></td><td>${esc(r.opinion)}</td><td>${(r.sources||[]).map((s,si)=>`<button class="chip" data-r="${ri}" data-s="${si}" title="${esc(s.quote)}">p.${esc(s.page)} ${esc(s.clause)}</button>`).join('')}</td></tr>`).join('')
+  else body=refLine+`<p class="mut">${esc(d.ck.t)} · 관점: ${esc(d.ck.persp)}${d.ck.partial?' · 답변이 잘려 '+d.ck.rows.length+'개 항목만 받았습니다':''}${d.ck.refN?' · 지난 확정 의견 '+d.ck.refN+'건 참고':''}</p><table class="stack"><thead><tr><th>항목</th><th>계약 내용</th><th>리스크</th><th>검토의견</th><th>근거</th></tr></thead><tbody>${
+    d.ck.rows.map((r,ri)=>`<tr><td class="item">${esc(r.item)}</td><td>${esc(r.summary)}</td><td><span class="risk ${RISK[r.risk]||'r-na'}">${esc(r.risk||'해당없음')}</span></td><td>${opCell(r,ri)}</td><td>${(r.sources||[]).map((s,si)=>`<button class="chip" data-r="${ri}" data-s="${si}" title="${esc(s.quote)}">p.${esc(s.page)} ${esc(s.clause)}</button>`).join('')}</td></tr>`).join('')
   }</tbody></table>`;
   el.innerHTML=head+edit+body+`<p class="note">AI 검토 결과는 초안입니다. 근거 버튼으로 원문을 확인한 뒤 최종 판단은 법무 검토자가 합니다.</p>`;
 }
@@ -397,16 +423,67 @@ $('#ck').addEventListener('click',e=>{
   else if(t.id==='ckSave'){items=$('#ckItems').value.split('\n').map(s=>s.trim()).filter(Boolean);if(!items.length)items=DEF_ITEMS.slice();try{localStorage.setItem('ck-items',JSON.stringify(items))}catch(e){}editing=false;renderCk();toast('항목을 저장했습니다')}
   else if(t.id==='ckReset'){items=DEF_ITEMS.slice();try{localStorage.removeItem('ck-items')}catch(e){}renderCk()}
   else if(t.id==='ckCopy')copyCk();
+  else if(t.id==='useRef'){useRef=t.checked;try{localStorage.setItem('use-ref',useRef?'1':'0')}catch(er){}}
+  else if(t.dataset.opedit!=null){opEditing=+t.dataset.opedit;renderCk();const ta=$('#opText');if(ta)ta.focus()}
+  else if(t.dataset.opcancel!=null){opEditing=-1;renderCk()}
+  else if(t.dataset.opsave!=null){const r=d.ck.rows[+t.dataset.opsave];const v=$('#opText').value.trim();if(v){r.final=v;r.finalAt=Date.now()}opEditing=-1;renderCk();persist(d);toast('법무 확정 의견으로 저장했습니다')}
+  else if(t.dataset.opclear!=null){const r=d.ck.rows[+t.dataset.opclear];delete r.final;delete r.finalAt;opEditing=-1;renderCk();persist(d)}
   else if(t.closest('.chip')){const c=t.closest('.chip');goSrc(d.ck.rows[+c.dataset.r].sources[+c.dataset.s])}
 });
 async function copyCk(){
   const rows=D().ck.rows;const cell=s=>String(s??'').replace(/[\t\n]/g,' ');
-  const tsv=['항목\t계약 내용\t리스크\t검토의견\t근거'].concat(rows.map(r=>[r.item,r.summary,r.risk,r.opinion,(r.sources||[]).map(s=>`p.${s.page} ${s.clause}`).join(', ')].map(cell).join('\t'))).join('\n');
+  const tsv=['항목\t계약 내용\t리스크\t검토의견\t근거'].concat(rows.map(r=>[r.item,r.summary,r.risk,r.final?('[법무 확정] '+r.final):r.opinion,(r.sources||[]).map(s=>`p.${s.page} ${s.clause}`).join(', ')].map(cell).join('\t'))).join('\n');
   try{await navigator.clipboard.writeText(tsv);toast('복사했습니다. 엑셀에 붙여넣으세요')}catch(e){toast('복사가 막혔습니다')}
 }
 let ckTimer=0;
+let useRef=true;try{useRef=localStorage.getItem('use-ref')!=='0'}catch(e){}
+async function allRows(){
+  const out=[];for(const h of await listHist()){if(!h.ck||!h.ck.rows)continue;
+    for(const r of h.ck.rows)out.push({...r,docId:h.id,doc:h.name,at:h.savedAt,persp:h.ck.persp||''})}
+  return out;
+}
+async function pastFinals(curId){
+  const rows=(await allRows()).filter(r=>r.final&&r.docId!==curId);
+  const lines=[];let n=0;
+  for(const it of items){
+    const hit=rows.filter(r=>r.item===it).sort((a,b)=>(b.finalAt||b.at)-(a.finalAt||a.at)).slice(0,3);
+    for(const r of hit){lines.push(`- [${it}] ${r.doc} (리스크 ${r.risk||'-'}): ${String(r.final).slice(0,200)}`);n++}
+  }
+  if(!n)return{text:'',n:0};
+  return{n,text:`\n\n[참고: 법무팀이 과거 다른 계약서에서 확정한 검토 의견]\n${lines.join('\n')}\n위 의견은 팀의 일관된 입장을 위한 참고자료입니다. 이번 계약서 원문과 사정이 다르면 이번 원문을 우선하고, 과거 의견을 근거(sources)로 인용하지 마십시오.`};
+}
+let bankRows=[];
+async function openBank(){
+  bankRows=await allRows();
+  const its=[...new Set(bankRows.map(r=>r.item))];
+  const sel=$('#bItem'),cur0=sel.value;sel.innerHTML='<option value="">전체 항목</option>'+its.map(i=>`<option>${esc(i)}</option>`).join('');sel.value=its.includes(cur0)?cur0:'';
+  $('#bank').hidden=false;renderBank();
+}
+function bankFiltered(){
+  const it=$('#bItem').value,rk=$('#bRisk').value,q=$('#bQ').value.trim().toLowerCase(),cf=$('#bConf').checked;
+  return bankRows.filter(r=>(!it||r.item===it)&&(!rk||(r.risk||'해당없음')===rk)&&(!cf||r.final)&&(!q||[r.doc,r.item,r.summary,r.opinion,r.final].join(' ').toLowerCase().includes(q)));
+}
+function renderBank(){
+  const rows=bankFiltered();
+  $('#bankCount').textContent=`${rows.length}건 · 계약서 ${new Set(rows.map(r=>r.docId)).size}개`;
+  if(!bankRows.length){$('#bankBody').innerHTML='<p class="mut">아직 모인 의견이 없습니다. 계약서에서 주요 조건 검토를 실행하면 여기에 쌓입니다.</p>';return}
+  const order=[...new Set(items.concat(rows.map(r=>r.item)))];
+  $('#bankBody').innerHTML=order.map(it=>{const g=rows.filter(r=>r.item===it).sort((a,b)=>(b.final?1:0)-(a.final?1:0)||b.at-a.at);if(!g.length)return'';
+    return `<div class="bgrp">${esc(it)} <span class="mut" style="font-weight:400">${g.length}건</span></div><table class="stack"><thead><tr><th>계약서</th><th>계약 내용</th><th>리스크</th><th>검토의견</th><th>관점·날짜</th></tr></thead><tbody>${
+      g.map(r=>`<tr><td><button class="doclink" data-open="${esc(r.docId)}">${esc(r.doc)}</button></td><td>${esc(r.summary)}</td><td><span class="risk ${RISK[r.risk]||'r-na'}">${esc(r.risk||'해당없음')}</span></td><td>${r.final?`<span class="conf">법무 확정</span>${esc(r.final)}`:esc(r.opinion)}</td><td class="mut">${esc(r.persp)}<br>${esc(fmtDate(r.at))}</td></tr>`).join('')}</tbody></table>`}).join('')||'<p class="mut">조건에 맞는 의견이 없습니다.</p>';
+}
+$('#bankBtn').onclick=openBank;
+$('#bankClose').onclick=()=>{$('#bank').hidden=true};
+$('#bank').addEventListener('click',e=>{if(e.target.id==='bank')$('#bank').hidden=true;const o=e.target.closest('[data-open]');if(o){$('#bank').hidden=true;openHist(o.dataset.open)}});
+['bItem','bRisk','bConf'].forEach(i=>$('#'+i).addEventListener('change',renderBank));$('#bQ').addEventListener('input',renderBank);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#bank').hidden=true;$('#hist').hidden=true}});
+$('#bankCopy').onclick=async()=>{const cell=s=>String(s??'').replace(/[\t\n]/g,' ');
+  const tsv=['항목\t계약서\t계약 내용\t리스크\t검토의견\t확정여부\t관점\t날짜'].concat(bankFiltered().map(r=>[r.item,r.doc,r.summary,r.risk,r.final||r.opinion,r.final?'법무 확정':'AI 의견',r.persp,fmtDate(r.at)].map(cell).join('\t'))).join('\n');
+  try{await navigator.clipboard.writeText(tsv);toast('복사했습니다. 엑셀에 붙여넣으세요')}catch(e){toast('복사가 막혔습니다')}};
 async function runCk(){
   const d=D();if(!d||busy||!aiReady())return;
+  const prevRows=d.ck&&d.ck.rows||[];opEditing=-1;
+  const ref=useRef?await pastFinals(d.id):{text:'',n:0};
   busy=true;updBtns();showPane('ck');const persp=$('#persp').value;d.ck={pending:true};renderCk();
   const t0=Date.now();clearInterval(ckTimer);ckTimer=setInterval(()=>{const e=$('#ckSec');if(e)e.textContent=Math.round((Date.now()-t0)/1000)+'초 경과'},1000);
   const prompt=preamble(d)+`\n\n[요청] 아래 체크리스트 항목별로 계약서를 검토하십시오.\n${items.map((s,i)=>`${i+1}. ${s}`).join('\n')}\n
@@ -414,13 +491,14 @@ async function runCk(){
 모든 항목을 빠짐없이 같은 순서로 답하고, 간결하게 쓰십시오.
 조항이 없으면 summary에 "규정 없음"을 쓰고 없는 것 자체의 리스크를 평가하십시오.
 다음 JSON 하나로만 답하십시오(설명·코드블록 금지):
-{"rows":[{"item":"지체상금","summary":"…","risk":"높음","opinion":"…","sources":[{"page":5,"clause":"제17조 제1항","quote":"원문 그대로의 구절"}]}]}`;
+{"rows":[{"item":"지체상금","summary":"…","risk":"높음","opinion":"…","sources":[{"page":5,"clause":"제17조 제1항","quote":"원문 그대로의 구절"}]}]}`+ref.text;
   try{
     const r=await callAI(prompt,'check');let rows=null,partial=r.truncated;
     try{const j=parseJSON(r.text);if(Array.isArray(j.rows))rows=j.rows}catch(e){}
     if(!rows){rows=salvageRows(r.text);partial=true}
     if(!rows.length)throw{code:'format',truncated:r.truncated,raw:String(r.text||'').slice(0,800)};
-    d.ck={rows,t:now(),persp,partial:partial&&rows.length<items.length};
+    for(const r of rows){const o=prevRows.find(x=>x.final&&x.item===r.item);if(o){r.final=o.final;r.finalAt=o.finalAt}}
+    d.ck={rows,t:now(),persp,partial:partial&&rows.length<items.length,refN:ref.n};
   }catch(err){d.ck={err:errMsg(err,'검토 결과를 받지 못했습니다. 다시 실행해 주세요.'),raw:err&&err.raw}}
   clearInterval(ckTimer);busy=false;updBtns();renderCk();persist(d);
 }
