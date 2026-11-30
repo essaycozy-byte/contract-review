@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>계약서 AI 검토</title>
+<title>동일 Legal Check</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -23,7 +23,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--sky);outline-offset:2px}
 header{background:var(--sky);color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px max(2vw,14px)}
-header h1{font-size:18px;margin:0;font-weight:700;white-space:nowrap}
+header h1{font-size:18px;margin:0;font-weight:700;white-space:nowrap;display:flex;align-items:baseline;gap:8px}header h1 .sub{font-size:12px;font-weight:500;opacity:.85}@media(max-width:1100px){header h1 .sub{display:none}}
 .tabs{display:flex;gap:6px;flex:1 1 160px;overflow-x:auto}
 .tab{border:0;border-radius:8px 8px 0 0;background:rgba(255,255,255,.22);color:#fff;padding:7px 12px;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis;min-height:36px}
 .tab.on{background:#fff;color:var(--skyd);font-weight:700}
@@ -121,7 +121,7 @@ td.item{font-weight:700;white-space:nowrap}
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head><body>
 <header>
-  <h1>계약서 AI 검토</h1>
+  <h1>동일 Legal Check <span class="sub">발송·체결 전 법무 사전검토</span></h1>
   <button class="hbtn solid" id="newBtn" type="button">＋ 새 검토</button>
   <div class="tabs" id="tabs"></div>
   <select id="docType" aria-label="문서 유형"></select>
