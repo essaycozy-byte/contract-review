@@ -10,6 +10,7 @@
 docs/      화면 (GitHub Pages로 공개)
   index.html          화면 전체
   config.js           중계 서버 주소 설정  ← 배포 후 수정
+  checklists.js       주요 조건 검토 체크리스트(항목·세부 확인 포인트·판단 기준)
   pdf.min.js 등        PDF 뷰어(pdf.js 3.11.174, Apache-2.0)
   cmaps/              한글 비내장 폰트 PDF용 문자표
 worker/    중계 서버 (Cloudflare Worker)
