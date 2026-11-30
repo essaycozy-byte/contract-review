@@ -32,6 +32,7 @@ header h1{font-size:18px;margin:0;font-weight:700;white-space:nowrap}
 .hbtn:disabled{opacity:.5;cursor:default}
 header select{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.7);color:#fff;border-radius:8px;padding:7px 8px;min-height:40px;font-size:15px}
 header select option{color:#111}
+#docType{font-weight:700;max-width:250px}#persp{max-width:230px}
 main{flex:1;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);min-height:0}
 .viewer{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
 .vbar{display:flex;align-items:center;gap:6px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
@@ -108,6 +109,8 @@ td.item{font-weight:700;white-space:nowrap}
 .opedit textarea{width:100%;min-height:80px;border:1px solid var(--sky);border-radius:8px;padding:8px;font-size:15px;background:var(--panel)}
 .obtn{border:1px solid var(--line);background:var(--panel);border-radius:6px;font-size:12px;padding:2px 8px;margin-top:6px;min-height:28px}
 .refopt{font-size:13px;display:flex;gap:6px;align-items:center;margin:0 0 10px}
+.textdoc{background:#fff;color:#111;max-width:820px;width:100%;padding:40px 44px;box-shadow:0 2px 10px rgba(0,0,0,.18);white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.75;flex:none}
+.textdoc mark{background:var(--hl);color:inherit;border-radius:2px}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#16202a;color:#fff;padding:8px 16px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
 @media(max-width:900px){main{display:block;overflow:auto}.viewer{height:62vh;border-right:0;border-bottom:1px solid var(--line)}.side{min-height:80vh}.pane{max-height:none}}
@@ -118,12 +121,11 @@ td.item{font-weight:700;white-space:nowrap}
 <header>
   <h1>계약서 AI 검토</h1>
   <div class="tabs" id="tabs"></div>
-  <select id="persp" aria-label="검토 관점">
-    <option value="수급인(시공사)">관점: 수급인(시공사)</option>
-    <option value="도급인(시행사·발주자)">관점: 도급인(시행사)</option>
-  </select>
+  <select id="docType" aria-label="문서 유형"></select>
+  <select id="persp" aria-label="검토 관점"></select>
   <button class="hbtn" id="histBtn" type="button">검토 기록</button>
   <button class="hbtn" id="bankBtn" type="button">의견 모음</button>
+  <button class="hbtn" id="pasteBtn" type="button">텍스트 붙여넣기</button>
   <label class="hbtn" for="file" style="display:inline-flex;align-items:center">PDF 올리기</label>
   <input id="file" type="file" accept="application/pdf" multiple hidden>
   <button class="hbtn solid" id="runCk" disabled>주요 조건 검토</button>
@@ -131,8 +133,13 @@ td.item{font-weight:700;white-space:nowrap}
 <div class="hist" id="hist" hidden><div class="hhead"><b>검토 기록</b><span class="mut">이 PC의 이 브라우저에만 저장됩니다</span><button class="lbtn" id="histClose" type="button">닫기</button></div><div id="histList"></div></div>
 <div class="bank" id="bank" hidden><div class="bankin">
   <div class="bhead"><h2>검토 의견 모음</h2><span class="mut" id="bankCount"></span><button class="lbtn" id="bankCopy" type="button">표 복사(엑셀용)</button><button class="lbtn" id="bankClose" type="button">닫기</button></div>
-  <div class="bfilt"><select id="bItem" aria-label="항목"><option value="">전체 항목</option></select><select id="bRisk" aria-label="리스크"><option value="">전체 리스크</option><option>높음</option><option>중간</option><option>낮음</option><option>해당없음</option></select><input id="bQ" type="search" placeholder="계약서명·내용·의견 검색" aria-label="검색"><label class="mut"><input type="checkbox" id="bConf"> 법무 확정 의견만</label></div>
+  <div class="bfilt"><select id="bItem" aria-label="항목"><option value="">전체 항목</option></select><select id="bRisk" aria-label="리스크"><option value="">전체 리스크</option><option>높음</option><option>중간</option><option>낮음</option><option>해당없음</option></select><input id="bQ" type="search" placeholder="문서명·내용·의견 검색" aria-label="검색"><label class="mut"><input type="checkbox" id="bConf"> 법무 확정 의견만</label></div>
   <div id="bankBody"></div><p class="note">이 PC의 이 브라우저에 저장된 검토 기록을 모은 것입니다.</p></div></div>
+<div class="bank" id="paste" hidden><form class="bankin" id="pasteForm" style="max-width:760px">
+  <div class="bhead"><h2>텍스트 붙여넣기</h2><span class="mut">문자 광고, 공문 초안, 이메일 등 PDF가 아닌 문서</span><button class="lbtn" id="pasteClose" type="button">닫기</button></div>
+  <p><input id="pasteName" placeholder="제목 (예: 12월 분양 광고 문자 초안)" style="width:100%;border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:16px;background:var(--panel)"></p>
+  <p><textarea id="pasteText" placeholder="검토할 내용을 붙여 넣으세요" style="width:100%;height:46vh;border:1px solid var(--line);border-radius:8px;padding:12px;font-size:15px;line-height:1.6;background:var(--panel)"></textarea></p>
+  <p style="text-align:right"><button class="lbtn p" type="submit">불러오기</button></p></form></div>
 <div class="banner" id="banner"></div>
 <form class="codebar" id="codebar"><label for="code">접속코드</label><input id="code" type="password" autocomplete="off" placeholder="법무팀에서 받은 접속코드"><button class="lbtn p">확인</button><span class="mut" id="codemsg"></span></form>
 <main>
@@ -144,7 +151,7 @@ td.item{font-weight:700;white-space:nowrap}
       <button id="zout" aria-label="축소">－</button><span class="mut" id="zv">100%</span><button id="zin" aria-label="확대">＋</button>
       <button id="fit" style="padding:0 10px">폭 맞춤</button>
     </div>
-    <div class="stage" id="stage"><div class="empty" id="vempty"><p><b>검토할 계약서 PDF를 올려 주세요</b></p><p>이 영역에 파일을 끌어다 놓거나 아래 버튼을 누르세요.</p><p><label class="lbtn p" for="file" style="display:inline-flex;align-items:center;cursor:pointer">PDF 선택</label></p><p class="mut">텍스트가 있는 PDF만 AI 검토가 됩니다(스캔본 제외).</p><div id="recent"></div></div></div>
+    <div class="stage" id="stage"><div class="empty" id="vempty"><p><b>검토할 문서를 올려 주세요</b></p><p>PDF를 이 영역에 끌어다 놓거나, 문자 광고·공문 초안은 텍스트로 붙여 넣으세요.</p><p><label class="lbtn p" for="file" style="display:inline-flex;align-items:center;cursor:pointer">PDF 선택</label> <button class="lbtn" type="button" id="pasteBtn2">텍스트 붙여넣기</button></p><p class="mut">텍스트가 있는 PDF만 AI 검토가 됩니다(스캔본 제외).</p><div id="recent"></div></div></div>
   </section>
   <section class="side">
     <div class="stabs" role="tablist">
@@ -154,7 +161,7 @@ td.item{font-weight:700;white-space:nowrap}
     <div class="pane on" id="p-chat"><div id="log"></div></div>
     <div class="pane" id="p-ck"><div id="ck"></div></div>
     <form class="ask" id="ask">
-      <textarea id="q" placeholder="계약서 내용을 질문하세요 (Enter 전송, Shift+Enter 줄바꿈)" aria-label="질문"></textarea>
+      <textarea id="q" placeholder="문서 내용을 질문하세요 (Enter 전송, Shift+Enter 줄바꿈)" aria-label="질문"></textarea>
       <button id="send" disabled>전송</button>
     </form>
   </section>
@@ -174,6 +181,16 @@ const presetItems=id=>JSON.parse(JSON.stringify((LISTS.find(l=>l.id===id)||LISTS
 let items=[];
 function loadItems(){items=presetItems(presetId);try{const c=localStorage.getItem('ck-custom-'+presetId);if(c)items=JSON.parse(c)}catch(e){}}
 loadItems();
+const curList=()=>LISTS.find(l=>l.id===presetId)||LISTS[0];
+function fillPersp(){
+  const l=curList(),ps=l.persps&&l.persps.length?l.persps:['당사'];let saved='';try{saved=localStorage.getItem('ck-persp-'+l.id)||''}catch(e){}
+  $('#persp').innerHTML=ps.map(x=>`<option value="${esc(x)}">관점: ${esc(x)}</option>`).join('');
+  if(ps.includes(saved))$('#persp').value=saved;
+}
+$('#docType').innerHTML=LISTS.map(l=>`<option value="${esc(l.id)}">${esc(l.name)}</option>`).join('');
+$('#docType').value=presetId;fillPersp();
+$('#docType').addEventListener('change',e=>{presetId=e.target.value;try{localStorage.setItem('ck-preset',presetId)}catch(er){}editing=false;loadItems();fillPersp();renderCk();renderChat()});
+$('#persp').addEventListener('change',e=>{try{localStorage.setItem('ck-persp-'+presetId,e.target.value)}catch(er){}});
 const itemsText=()=>items.map(i=>i.points?`${i.name} :: ${i.points}`:i.name).join('\n');
 const parseItems=t=>t.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const k=l.indexOf('::');return k<0?{name:l,points:''}:{name:l.slice(0,k).trim(),points:l.slice(k+2).trim()}}).filter(i=>i.name);
 const MAX_CHARS=350000;
@@ -217,7 +234,7 @@ function openDB(){return new Promise(r=>{try{const q=indexedDB.open('contract-re
 function tx(mode,fn){return new Promise(r=>{if(!idb)return r(null);try{const t=idb.transaction('docs',mode),st=t.objectStore('docs');const q=fn(st);t.oncomplete=()=>r(q&&q.result);t.onerror=()=>r(null)}catch(e){r(null)}})}
 async function persist(d){
   if(!idb||!d)return;
-  const rec={id:d.id,name:d.name,bytes:d.bytes,chat:d.chat.filter(m=>!m.pending),ck:d.ck&&!d.ck.pending?d.ck:null,persp:$('#persp').value,savedAt:Date.now()};
+  const rec={id:d.id,name:d.name,bytes:d.bytes,text:d.text||null,chat:d.chat.filter(m=>!m.pending),ck:d.ck&&!d.ck.pending?d.ck:null,persp:$('#persp').value,savedAt:Date.now()};
   const ok=await tx('readwrite',st=>st.put(rec));renderHist();
 }
 async function listHist(){const all=await tx('readonly',st=>st.getAll());return(all||[]).sort((a,b)=>b.savedAt-a.savedAt)}
@@ -237,7 +254,7 @@ async function openHist(id){
   if(i>=0){cur=i;renderTabs();await showPage(D().page);renderChat();renderCk();return}
   const h=await tx('readonly',st=>st.get(id));if(!h){toast('기록을 찾을 수 없습니다');return}
   if(h.persp)$('#persp').value=h.persp;
-  await addDoc(h.name,h.bytes,h);
+  if(h.text!=null&&!h.bytes)await addTextDoc(h.name,h.text,h);else await addDoc(h.name,h.bytes,h);
 }
 async function histClick(e){
   const o=e.target.closest('[data-open]'),dl=e.target.closest('[data-del]');
@@ -250,6 +267,10 @@ $('#stage').addEventListener('click',e=>{if(e.target.closest('#recent'))histClic
 $('#histBtn').onclick=()=>{const h=$('#hist');h.hidden=!h.hidden;if(!h.hidden)renderHist()};
 $('#histClose').onclick=()=>{$('#hist').hidden=true};
 
+async function addTextDoc(name,text,saved){
+  const d={id:saved?saved.id:'d'+Date.now()+Math.random().toString(36).slice(2,6),name,text,bytes:null,pdf:null,pages:[text],page:1,chat:saved&&saved.chat||[],ck:saved&&saved.ck||null};docs.push(d);
+  cur=docs.length-1;renderTabs();await showPage(1);renderChat();renderCk();updBtns();persist(d);
+}
 async function addDoc(name,data,saved){
   const bytes=data.slice();
   const pdf=await pdfjsLib.getDocument({data,CMapReaderFactory:B64CMap,isEvalSupported:false}).promise;
@@ -268,8 +289,18 @@ function renderTabs(){
 }
 $('#tabs').addEventListener('click',async e=>{const b=e.target.closest('.tab');if(!b)return;cur=+b.dataset.i;renderTabs();await showPage(D().page);renderChat();renderCk()});
 
+function showText(d,hl){
+  $('#pgno').value=1;$('#pgtot').textContent='/ 1';$('#zv').textContent='텍스트';
+  const t=d.text||'';let html=esc(t);
+  if(hl){const q=norm(hl);let map=[],nn='';for(let i=0;i<t.length;i++){if(!/[\s"'“”‘’「」『』]/.test(t[i])){nn+=t[i];map.push(i)}}
+    let idx=-1,len=0;for(const L of [q.length,40,24,14,8]){const sub=q.slice(0,Math.min(L,q.length));if(!sub)break;idx=nn.indexOf(sub);if(idx>=0){len=Math.min(q.length,nn.length-idx);break}}
+    if(idx>=0){const a=map[idx],b=map[Math.min(idx+len,map.length)-1]+1;html=esc(t.slice(0,a))+'<mark id="hlm">'+esc(t.slice(a,b))+'</mark>'+esc(t.slice(b))}}
+  const box=document.createElement('div');box.className='textdoc';box.innerHTML=html;$('#stage').replaceChildren(box);
+  const m=$('#hlm');if(m)m.scrollIntoView({block:'center'});
+}
 async function showPage(n,hl){
-  const d=D();if(!d)return;n=Math.max(1,Math.min(d.pdf.numPages,n|0||1));d.page=n;
+  const d=D();if(!d)return;
+  if(!d.pdf){showText(d,hl);return}n=Math.max(1,Math.min(d.pdf.numPages,n|0||1));d.page=n;
   $('#pgno').value=n;$('#pgtot').textContent='/ '+d.pdf.numPages;
   const tok=++renderTok;const page=await d.pdf.getPage(n);if(tok!==renderTok)return;
   const stage=$('#stage');const base=page.getViewport({scale:1});
@@ -331,14 +362,15 @@ function docText(d){
   return s;
 }
 function preamble(d){
-  return `당신은 한국 건설회사 법무팀의 계약서 검토 보조자입니다. 아래 계약서 원문(페이지별 텍스트)에만 근거해 답하십시오.
+  const kind=curList().kind||'문서';
+  return `당신은 한국 건설회사 법무팀의 사전 검토 보조자입니다. 검토 대상은 ${kind}(${curList().name})입니다. 아래 원문(페이지별 텍스트)에 근거해 답하십시오.
 - 검토 관점: ${$('#persp').value}
-- 원문에서 확인되지 않는 내용은 추측하지 말고 "계약서에서 확인되지 않습니다"라고 답하십시오.
+- 원문 내용에 대한 사실은 원문에서만 찾고, 확인되지 않으면 추측하지 말고 "문서에서 확인되지 않습니다"라고 답하십시오. 법령·실무 기준에 비춘 평가는 일반 지식으로 하되 근거(sources)는 원문 구절만 인용하십시오.
 - 법령·판례를 언급할 때는 조문 번호가 확실한 경우에만 쓰고, 확실하지 않으면 법령명만 쓰십시오.
 - quote는 해당 페이지 원문에서 글자 그대로 복사한 20~80자 구절이어야 합니다(요약·변형 금지).
 - page는 "=== 페이지 N ===" 표시의 N입니다.
 
-[계약서: ${d.name}]
+[${kind}: ${d.name}]
 ${docText(d)}`;
 }
 function salvageRows(t){
@@ -355,11 +387,12 @@ function salvageRows(t){
 function parseJSON(t){t=String(t||'').replace(/```(?:json)?/g,'');const a=t.indexOf('{'),b=t.lastIndexOf('}');return JSON.parse(t.slice(a,b+1))}
 
 // ---------- 질의응답 ----------
-const SUGG=['지체상금 상한이 있나요?','하자담보책임기간은 공종별로 몇 년인가요?','분쟁해결 관할법원과 준거법은?','기성대가 지급이 유예될 수 있는 조건은?','수급인에게 불리한 조항 3개만 꼽아 주세요'];
+const SUGG0=['핵심 내용을 요약해 주세요','당사에 불리한 부분 3개만 꼽아 주세요'];
+const sugg=()=>curList().sugg||SUGG0;
 function renderChat(){
   const d=D();const log=$('#log');
   if(!d){log.innerHTML='';return}
-  if(!d.chat.length){log.innerHTML=`<p class="mut">계약서 <b>${esc(d.name)}</b>에 대해 질문하세요. 답변마다 근거 조항과 페이지가 붙고, 누르면 왼쪽 원문 위치로 이동합니다.</p><div class="sugg">${SUGG.map(s=>`<button type="button" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>`;return}
+  if(!d.chat.length){log.innerHTML=`<p class="mut"><b>${esc(d.name)}</b>에 대해 질문하세요(문서 유형: ${esc(curList().name)}). 답변마다 근거가 붙고, 누르면 왼쪽 원문 위치로 이동합니다.</p><div class="sugg">${sugg().map(s=>`<button type="button" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>`;return}
   log.innerHTML=d.chat.map((m,mi)=>{
     if(m.role==='user')return `<div class="msg u"><div class="bub"><span class="time">${esc(m.t)}</span>${esc(m.text).replace(/\n/g,'<br>')}</div></div>`;
     if(m.pending)return `<div class="msg a"><div class="bub"><span class="dots"></span></div></div>`;
@@ -408,7 +441,6 @@ function opCell(r,ri){
 function renderCk(){
   const d=D();const el=$('#ck');if(!d){el.innerHTML='';return}
   const head=`<div class="ckhead"><h2>주요 조건 검토표</h2>
-    <select id="ckPreset" aria-label="체크리스트" style="border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:38px;background:var(--panel);font-size:14px">${LISTS.map(l=>`<option value="${esc(l.id)}" ${l.id===presetId?'selected':''}>${esc(l.name)}</option>`).join('')}</select>
     <button class="lbtn" id="ckEdit">${editing?'편집 닫기':'항목 편집'}</button>
     ${d.ck&&d.ck.rows?'<button class="lbtn" id="ckCopy">표 복사(엑셀 붙여넣기용)</button>':''}
     <button class="lbtn p" id="ckRun" ${!aiReady()||busy?'disabled':''}>${d.ck?'다시 검토':'검토 실행'}</button></div>`;
@@ -419,12 +451,11 @@ function renderCk(){
   if(!d.ck)body=refLine+`<p class="mut">법무팀 체크리스트 ${items.length}개 항목(항목마다 세부 확인 포인트·판단 기준 포함)을 검토해 표로 정리합니다. 항목이 많으면 나눠서 동시에 검토합니다. 검토 관점은 상단에서 고를 수 있습니다(현재: ${esc($('#persp').value)}).</p>`;
   else if(d.ck.pending)body=`<p><span class="dots"></span> <span class="mut" id="ckSec"></span></p><p class="mut">문서 길이에 따라 1~3분쯤 걸립니다. 창을 닫지 마세요.</p>`;
   else if(d.ck.err)body=`<p>${esc(d.ck.err)}</p>${d.ck.raw?`<details><summary class="mut">AI가 보낸 원문 보기</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(d.ck.raw)}</pre></details>`:''}`;
-  else body=refLine+`<p class="mut">${esc(d.ck.t)} · 관점: ${esc(d.ck.persp)}${d.ck.list?' · '+esc(d.ck.list):''}${d.ck.partial?' · '+items.length+'개 중 '+d.ck.rows.length+'개 항목만 받았습니다(다시 검토 권장)':''}${d.ck.refN?' · 지난 확정 의견 '+d.ck.refN+'건 참고':''}</p><table class="stack"><thead><tr><th>항목</th><th>계약 내용</th><th>리스크</th><th>검토의견</th><th>근거</th></tr></thead><tbody>${
+  else body=refLine+`<p class="mut">${esc(d.ck.t)} · 관점: ${esc(d.ck.persp)}${d.ck.list?' · '+esc(d.ck.list):''}${d.ck.partial?' · '+items.length+'개 중 '+d.ck.rows.length+'개 항목만 받았습니다(다시 검토 권장)':''}${d.ck.refN?' · 지난 확정 의견 '+d.ck.refN+'건 참고':''}</p><table class="stack"><thead><tr><th>항목</th><th>원문 내용</th><th>리스크</th><th>검토의견</th><th>근거</th></tr></thead><tbody>${
     d.ck.rows.map((r,ri)=>`<tr><td class="item">${esc(r.item)}</td><td>${esc(r.summary)}</td><td><span class="risk ${RISK[r.risk]||'r-na'}">${esc(r.risk||'해당없음')}</span></td><td>${opCell(r,ri)}</td><td>${(r.sources||[]).map((s,si)=>`<button class="chip" data-r="${ri}" data-s="${si}" title="${esc(s.quote)}">p.${esc(s.page)} ${esc(s.clause)}</button>`).join('')}</td></tr>`).join('')
   }</tbody></table>`;
   el.innerHTML=head+edit+body+`<p class="note">AI 검토 결과는 초안입니다. 근거 버튼으로 원문을 확인한 뒤 최종 판단은 법무 검토자가 합니다.</p>`;
 }
-$('#ck').addEventListener('change',e=>{if(e.target.id==='ckPreset'){presetId=e.target.value;try{localStorage.setItem('ck-preset',presetId)}catch(er){}editing=false;loadItems();renderCk()}});
 $('#ck').addEventListener('click',e=>{
   const t=e.target;const d=D();
   if(t.id==='ckRun')runCk();
@@ -441,7 +472,7 @@ $('#ck').addEventListener('click',e=>{
 });
 async function copyCk(){
   const rows=D().ck.rows;const cell=s=>String(s??'').replace(/[\t\n]/g,' ');
-  const tsv=['항목\t계약 내용\t리스크\t검토의견\t근거'].concat(rows.map(r=>[r.item,r.summary,r.risk,r.final?('[법무 확정] '+r.final):r.opinion,(r.sources||[]).map(s=>`p.${s.page} ${s.clause}`).join(', ')].map(cell).join('\t'))).join('\n');
+  const tsv=['항목\t원문 내용\t리스크\t검토의견\t근거'].concat(rows.map(r=>[r.item,r.summary,r.risk,r.final?('[법무 확정] '+r.final):r.opinion,(r.sources||[]).map(s=>`p.${s.page} ${s.clause}`).join(', ')].map(cell).join('\t'))).join('\n');
   try{await navigator.clipboard.writeText(tsv);toast('복사했습니다. 엑셀에 붙여넣으세요')}catch(e){toast('복사가 막혔습니다')}
 }
 let ckTimer=0;
@@ -459,7 +490,7 @@ async function pastFinals(curId){
     for(const r of hit){lines.push(`- [${it}] ${r.doc} (리스크 ${r.risk||'-'}): ${String(r.final).slice(0,200)}`);n++}
   }
   if(!n)return{text:'',n:0};
-  return{n,text:`\n\n[참고: 법무팀이 과거 다른 계약서에서 확정한 검토 의견]\n${lines.join('\n')}\n위 의견은 팀의 일관된 입장을 위한 참고자료입니다. 이번 계약서 원문과 사정이 다르면 이번 원문을 우선하고, 과거 의견을 근거(sources)로 인용하지 마십시오.`};
+  return{n,text:`\n\n[참고: 법무팀이 과거 다른 문서에서 확정한 검토 의견]\n${lines.join('\n')}\n위 의견은 팀의 일관된 입장을 위한 참고자료입니다. 이번 원문과 사정이 다르면 이번 원문을 우선하고, 과거 의견을 근거(sources)로 인용하지 마십시오.`};
 }
 let bankRows=[];
 async function openBank(){
@@ -474,20 +505,20 @@ function bankFiltered(){
 }
 function renderBank(){
   const rows=bankFiltered();
-  $('#bankCount').textContent=`${rows.length}건 · 계약서 ${new Set(rows.map(r=>r.docId)).size}개`;
-  if(!bankRows.length){$('#bankBody').innerHTML='<p class="mut">아직 모인 의견이 없습니다. 계약서에서 주요 조건 검토를 실행하면 여기에 쌓입니다.</p>';return}
+  $('#bankCount').textContent=`${rows.length}건 · 문서 ${new Set(rows.map(r=>r.docId)).size}개`;
+  if(!bankRows.length){$('#bankBody').innerHTML='<p class="mut">아직 모인 의견이 없습니다. 문서에서 주요 조건 검토를 실행하면 여기에 쌓입니다.</p>';return}
   const order=[...new Set(items.map(i=>i.name).concat(rows.map(r=>r.item)))];
   $('#bankBody').innerHTML=order.map(it=>{const g=rows.filter(r=>r.item===it).sort((a,b)=>(b.final?1:0)-(a.final?1:0)||b.at-a.at);if(!g.length)return'';
-    return `<div class="bgrp">${esc(it)} <span class="mut" style="font-weight:400">${g.length}건</span></div><table class="stack"><thead><tr><th>계약서</th><th>계약 내용</th><th>리스크</th><th>검토의견</th><th>관점·날짜</th></tr></thead><tbody>${
+    return `<div class="bgrp">${esc(it)} <span class="mut" style="font-weight:400">${g.length}건</span></div><table class="stack"><thead><tr><th>문서</th><th>내용</th><th>리스크</th><th>검토의견</th><th>관점·날짜</th></tr></thead><tbody>${
       g.map(r=>`<tr><td><button class="doclink" data-open="${esc(r.docId)}">${esc(r.doc)}</button></td><td>${esc(r.summary)}</td><td><span class="risk ${RISK[r.risk]||'r-na'}">${esc(r.risk||'해당없음')}</span></td><td>${r.final?`<span class="conf">법무 확정</span>${esc(r.final)}`:esc(r.opinion)}</td><td class="mut">${esc(r.persp)}<br>${esc(fmtDate(r.at))}</td></tr>`).join('')}</tbody></table>`}).join('')||'<p class="mut">조건에 맞는 의견이 없습니다.</p>';
 }
 $('#bankBtn').onclick=openBank;
 $('#bankClose').onclick=()=>{$('#bank').hidden=true};
 $('#bank').addEventListener('click',e=>{if(e.target.id==='bank')$('#bank').hidden=true;const o=e.target.closest('[data-open]');if(o){$('#bank').hidden=true;openHist(o.dataset.open)}});
 ['bItem','bRisk','bConf'].forEach(i=>$('#'+i).addEventListener('change',renderBank));$('#bQ').addEventListener('input',renderBank);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#bank').hidden=true;$('#hist').hidden=true}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#bank').hidden=true;$('#hist').hidden=true;$('#paste').hidden=true}});
 $('#bankCopy').onclick=async()=>{const cell=s=>String(s??'').replace(/[\t\n]/g,' ');
-  const tsv=['항목\t계약서\t계약 내용\t리스크\t검토의견\t확정여부\t관점\t날짜'].concat(bankFiltered().map(r=>[r.item,r.doc,r.summary,r.risk,r.final||r.opinion,r.final?'법무 확정':'AI 의견',r.persp,fmtDate(r.at)].map(cell).join('\t'))).join('\n');
+  const tsv=['항목\t문서\t내용\t리스크\t검토의견\t확정여부\t관점\t날짜'].concat(bankFiltered().map(r=>[r.item,r.doc,r.summary,r.risk,r.final||r.opinion,r.final?'법무 확정':'AI 의견',r.persp,fmtDate(r.at)].map(cell).join('\t'))).join('\n');
   try{await navigator.clipboard.writeText(tsv);toast('복사했습니다. 엑셀에 붙여넣으세요')}catch(e){toast('복사가 막혔습니다')}};
 async function runCk(){
   const d=D();if(!d||busy||!aiReady())return;
@@ -496,10 +527,10 @@ async function runCk(){
   busy=true;updBtns();showPane('ck');const persp=$('#persp').value;d.ck={pending:true};renderCk();
   const t0=Date.now();clearInterval(ckTimer);ckTimer=setInterval(()=>{const e=$('#ckSec');if(e)e.textContent=Math.round((Date.now()-t0)/1000)+'초 경과'},1000);
   const base=preamble(d);
-  const mk=list=>base+`\n\n[요청] 아래 체크리스트 항목별로 계약서를 검토하십시오. 각 항목의 "확인"에 적힌 세부 포인트를 모두 살피고, "기준"이 있으면 그 기준과 비교해 리스크를 매기십시오.\n${list.map((it,i)=>`${i+1}. ${it.name}${it.points?`\n   확인: ${it.points}`:''}`).join('\n')}\n
-각 항목마다: summary(계약서가 정한 내용, 수치·기간·금액 포함, 100자 이내), risk(${persp} 입장에서 "높음"|"중간"|"낮음"|"해당없음"), opinion(문제점과 구체적 수정·협상 문구 제안, 180자 이내. 관련 법령은 조문이 확실할 때만), sources(근거 조항 최대 2개, quote는 20~50자).
+  const mk=list=>base+`\n\n[요청] 아래 체크리스트 항목별로 원문을 검토하십시오. 각 항목의 "확인"에 적힌 세부 포인트를 모두 살피고, "기준"이 있으면 그 기준과 비교해 리스크를 매기십시오.\n${list.map((it,i)=>`${i+1}. ${it.name}${it.points?`\n   확인: ${it.points}`:''}`).join('\n')}\n
+각 항목마다: summary(원문에 적힌 내용, 수치·기간·금액·해당 문구 포함, 100자 이내), risk(${persp} 입장에서 "높음"|"중간"|"낮음"|"해당없음"), opinion(문제점과 구체적 수정 문구 제안, 180자 이내. 관련 법령은 조문이 확실할 때만), sources(근거 위치 최대 2개: clause에는 조항 번호나 문단 위치, quote는 원문 그대로 20~50자).
 item 값은 위 항목 이름을 그대로 쓰고, 모든 항목을 빠짐없이 같은 순서로 답하십시오.
-조항이 없으면 summary에 "규정 없음"을 쓰고 없는 것 자체의 리스크를 평가하십시오.
+해당 내용이 없으면 summary에 "해당 내용 없음"을 쓰고, 없어서 생기는 리스크(필수 표기 누락 등)가 있으면 평가하십시오.
 다음 JSON 하나로만 답하십시오(설명·코드블록 금지):
 {"rows":[{"item":"항목 이름","summary":"…","risk":"높음","opinion":"…","sources":[{"page":5,"clause":"제17조 제1항","quote":"원문 그대로의 구절"}]}]}`+ref.text;
   const SIZE=9,batches=[];for(let i=0;i<items.length;i+=SIZE)batches.push(items.slice(i,i+SIZE));
@@ -521,6 +552,12 @@ item 값은 위 항목 이름을 그대로 쓰고, 모든 항목을 빠짐없이
   clearInterval(ckTimer);busy=false;updBtns();renderCk();persist(d);
 }
 $('#runCk').onclick=runCk;
+const openPaste=()=>{$('#paste').hidden=false;$('#pasteText').focus()};
+$('#pasteBtn').onclick=openPaste;document.addEventListener('click',e=>{if(e.target.id==='pasteBtn2')openPaste()});
+$('#pasteClose').onclick=()=>{$('#paste').hidden=true};
+$('#paste').addEventListener('click',e=>{if(e.target.id==='paste')$('#paste').hidden=true});
+$('#pasteForm').addEventListener('submit',async e=>{e.preventDefault();const t=$('#pasteText').value.trim();if(!t){toast('내용을 붙여 넣어 주세요');return}
+  const nm=$('#pasteName').value.trim()||(t.split('\n')[0].slice(0,30)+'…');$('#paste').hidden=true;$('#pasteText').value='';$('#pasteName').value='';await addTextDoc(nm,t)});
 $('#codebar').addEventListener('submit',e=>{e.preventDefault();const v=$('#code').value.trim();if(!v)return;accessCode=v;try{localStorage.setItem('access-code',v)}catch(er){}$('#code').value='';$('#codebar').style.display='none';updBtns();renderCk();toast('접속코드를 저장했습니다')});
 
 function showPane(p){document.querySelectorAll('.stab').forEach(b=>b.classList.toggle('on',b.dataset.p===p));document.querySelectorAll('.pane').forEach(x=>x.classList.toggle('on',x.id==='p-'+p))}
