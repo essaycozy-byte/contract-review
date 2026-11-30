@@ -1,0 +1,19 @@
+name = "contract-review"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+# GitHub Pages 주소 (쉼표로 여러 개 가능). 비워 두면 모든 사이트 허용 — 비워 두지 마세요.
+ALLOWED_ORIGINS = "https://essaycozy-byte.github.io"
+MODEL = "claude-sonnet-5-5"
+DAILY_LIMIT_PER_IP = "60"
+DAILY_LIMIT_TOTAL = "1000"
+
+# 하루 사용량 제한용 저장소. `npx wrangler kv namespace create USAGE` 실행 후 나온 id를 넣고 주석을 푸세요.
+# [[kv_namespaces]]
+# binding = "USAGE"
+# id = "여기에_KV_ID"
+
+# 비밀값은 파일에 적지 말고 아래 명령으로 등록합니다.
+#   npx wrangler secret put ANTHROPIC_API_KEY
+#   npx wrangler secret put ACCESS_CODE

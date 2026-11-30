@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>계약서 AI 검토</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 법무팀 실무 도구 — 차분하고 정확하게, 군더더기 없이
+   IDEA: 검토대 위에 펼친 계약서 원본과 옆의 검토 메모지
+   PICTURE: 도구 자체 — 왼쪽 원문, 오른쪽 질의응답·조건검토표
+   COLOUR and TYPE: 회사 하늘색 상단 띠, 흰 메모 패널, 회색 검토대 / Noto Sans KR
+   LAYOUT: 상단 띠 + 좌우 2분할, 900px 이하에서 위아래로 쌓기 */
+:root{color-scheme:light dark;
+--sky:#2f9bd8;--skyd:#1d7fb8;--skyl:light-dark(#e6f4fc,#12324a);
+--bg:light-dark(#dfe5ea,#111518);--panel:light-dark(#ffffff,#1a1f24);--ink:light-dark(#16202a,#e6ebef);
+--mut:light-dark(#5d6b78,#93a1ad);--line:light-dark(#d5dde4,#2c343c);--hl:rgba(47,155,216,.38);
+--hi:light-dark(#c0392b,#ff7a6b);--md:light-dark(#b9770e,#f5b041);--lo:light-dark(#1e8449,#58d68d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+header{background:var(--sky);color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px max(2vw,14px)}
+header h1{font-size:18px;margin:0;font-weight:700;white-space:nowrap}
+.tabs{display:flex;gap:6px;flex:1 1 160px;overflow-x:auto}
+.tab{border:0;border-radius:8px 8px 0 0;background:rgba(255,255,255,.22);color:#fff;padding:7px 12px;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis;min-height:36px}
+.tab.on{background:#fff;color:var(--skyd);font-weight:700}
+.hbtn{border:1px solid rgba(255,255,255,.7);background:transparent;color:#fff;border-radius:8px;padding:7px 12px;min-height:40px;white-space:nowrap}
+.hbtn.solid{background:#fff;color:var(--skyd);border-color:#fff;font-weight:700}
+.hbtn:disabled{opacity:.5;cursor:default}
+header select{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.7);color:#fff;border-radius:8px;padding:7px 8px;min-height:40px;font-size:15px}
+header select option{color:#111}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);min-height:0}
+.viewer{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+.vbar{display:flex;align-items:center;gap:6px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.vbar button{border:1px solid var(--line);background:var(--panel);border-radius:6px;min-width:36px;min-height:36px}
+.vbar input{width:56px;text-align:right;border:1px solid var(--line);border-radius:6px;padding:5px 6px;background:var(--panel);font-size:16px}
+.vbar .sp{flex:1}.mut{color:var(--mut);font-size:13px}
+.stage{flex:1;overflow:auto;padding:18px;display:flex;justify-content:center;align-items:flex-start}
+.pagebox{position:relative;box-shadow:0 2px 10px rgba(0,0,0,.18);background:#fff;flex:none}
+.pagebox canvas{display:block}
+.textLayer{position:absolute;inset:0;overflow:hidden;line-height:1;text-align:initial;opacity:1;forced-color-adjust:none}
+.textLayer span,.textLayer br{color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0 0}
+.textLayer span.hl{background:var(--hl);border-radius:2px}
+.empty{color:var(--mut);text-align:center;margin-top:18vh;max-width:380px}
+.side{display:flex;flex-direction:column;min-height:0;background:var(--panel)}
+.stabs{display:flex;border-bottom:1px solid var(--line)}
+.stab{flex:1;border:0;background:transparent;padding:12px;min-height:46px;border-bottom:3px solid transparent;color:var(--mut);font-weight:500}
+.stab.on{color:var(--skyd);border-bottom-color:var(--sky);font-weight:700}
+.pane{flex:1;overflow:auto;padding:16px 18px;display:none}
+.pane.on{display:block}
+.msg{margin:0 0 14px;display:flex}
+.msg.u{justify-content:flex-end}
+.bub{max-width:88%;padding:10px 14px;border-radius:12px;white-space:normal;overflow-wrap:anywhere}
+.u .bub{background:var(--skyl);border-bottom-right-radius:3px}
+.a .bub{background:light-dark(#f4f6f8,#222930);border:1px solid var(--line);border-bottom-left-radius:3px}
+.time{font-size:12px;color:var(--mut);display:block;margin-bottom:2px}
+.cite{border:0;background:var(--sky);color:#fff;border-radius:9px;font-size:11px;padding:0 6px;margin:0 1px;vertical-align:2px;min-height:18px}
+.srcs{margin-top:8px;padding-top:6px;border-top:1px dashed var(--line);font-size:13px}
+.src{display:block;width:100%;text-align:left;border:0;background:transparent;padding:4px 0;color:var(--ink)}
+.src b{color:var(--skyd)}.src q{color:var(--mut)}
+.src:hover b{text-decoration:underline}
+.sugg{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.sugg button{border:1px solid var(--line);background:var(--panel);border-radius:18px;padding:7px 13px;min-height:38px;font-size:14px}
+.ask{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+.ask textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padding:10px 12px;height:48px;background:var(--panel);font-size:16px}
+.ask button{border:0;background:var(--skyd);color:#fff;border-radius:10px;padding:0 18px;min-height:48px;font-weight:700}
+.ask button:disabled{opacity:.5}
+.dots::after{content:"검토 중";animation:d 1.2s steps(4) infinite}
+@keyframes d{0%{content:"검토 중"}25%{content:"검토 중."}50%{content:"검토 중.."}75%{content:"검토 중..."}}
+@media (prefers-reduced-motion:reduce){.dots::after{animation:none;content:"검토 중…"}}
+.ckhead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.ckhead h2{font-size:17px;margin:0;flex:1}
+.lbtn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 12px;min-height:38px;font-size:14px}
+.lbtn.p{background:var(--skyd);border-color:var(--skyd);color:#fff;font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:500;white-space:nowrap}
+td.item{font-weight:700;white-space:nowrap}
+.risk{display:inline-block;border-radius:10px;padding:1px 9px;font-size:12px;font-weight:700;white-space:nowrap;border:1px solid currentColor}
+.r-hi{color:var(--hi)}.r-md{color:var(--md)}.r-lo{color:var(--lo)}.r-na{color:var(--mut)}
+.chip{border:1px solid var(--sky);color:var(--skyd);background:transparent;border-radius:6px;font-size:12px;padding:2px 7px;margin:2px 3px 2px 0;white-space:nowrap;min-height:26px}
+.edit textarea{width:100%;height:190px;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--panel);font-size:15px}
+.note{font-size:12.5px;color:var(--mut);margin-top:14px}
+.banner{background:light-dark(#fff4e0,#3a2c12);color:light-dark(#7a4b00,#f5c26b);font-size:13px;padding:8px 14px;display:none}
+ .codebar{display:none;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 14px;background:var(--skyl);font-size:14px}
+.codebar input{border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:16px;background:var(--panel);width:220px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#16202a;color:#fff;padding:8px 16px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+@media(max-width:900px){main{display:block;overflow:auto}.viewer{height:62vh;border-right:0;border-bottom:1px solid var(--line)}.side{min-height:80vh}.pane{max-height:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:5.5em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:5em;margin-inline-start:-5.5em;color:var(--mut);font-weight:400;font-size:12px}.stack td:empty{display:none}header h1{width:100%}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head><body>
+<header>
+  <h1>계약서 AI 검토</h1>
+  <div class="tabs" id="tabs"></div>
+  <select id="persp" aria-label="검토 관점">
+    <option value="수급인(시공사)">관점: 수급인(시공사)</option>
+    <option value="도급인(시행사·발주자)">관점: 도급인(시행사)</option>
+  </select>
+  <label class="hbtn" for="file" style="display:inline-flex;align-items:center">PDF 올리기</label>
+  <input id="file" type="file" accept="application/pdf" multiple hidden>
+  <button class="hbtn solid" id="runCk" disabled>주요 조건 검토</button>
+</header>
+<div class="banner" id="banner"></div>
+<form class="codebar" id="codebar"><label for="code">접속코드</label><input id="code" type="password" autocomplete="off" placeholder="법무팀에서 받은 접속코드"><button class="lbtn p">확인</button><span class="mut" id="codemsg"></span></form>
+<main>
+  <section class="viewer">
+    <div class="vbar">
+      <button id="prev" aria-label="이전 페이지">▲</button><button id="next" aria-label="다음 페이지">▼</button>
+      <input id="pgno" inputmode="numeric" aria-label="페이지"><span class="mut" id="pgtot">/ 0</span>
+      <span class="sp"></span>
+      <button id="zout" aria-label="축소">－</button><span class="mut" id="zv">100%</span><button id="zin" aria-label="확대">＋</button>
+      <button id="fit" style="padding:0 10px">폭 맞춤</button>
+    </div>
+    <div class="stage" id="stage"><p class="empty" id="vempty">샘플 계약서를 불러오는 중입니다…</p></div>
+  </section>
+  <section class="side">
+    <div class="stabs" role="tablist">
+      <button class="stab on" data-p="chat" role="tab">질의응답</button>
+      <button class="stab" data-p="ck" role="tab">주요 조건 검토</button>
+    </div>
+    <div class="pane on" id="p-chat"><div id="log"></div></div>
+    <div class="pane" id="p-ck"><div id="ck"></div></div>
+    <form class="ask" id="ask">
+      <textarea id="q" placeholder="계약서 내용을 질문하세요 (Enter 전송, Shift+Enter 줄바꿈)" aria-label="질문"></textarea>
+      <button id="send" disabled>전송</button>
+    </form>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+<script src="config.js"></script>
+<script src="pdf.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DEF_ITEMS=['계약금액·계약방식','대금지급(기성·준공금·유예)','물가변동 조정','설계변경·추가공사','책임준공','지체상금','공기 연장','손해배상(범위·상한)','하자담보책임기간','하자보수보증금','계약이행보증·공사대금 지급보증','계약해제·해지','권리양도·채권양도 금지','준거법·관할·분쟁해결','민원·인허가·지하장애물 등 특수조건'];
+let items=DEF_ITEMS.slice();
+try{const s=localStorage.getItem('ck-items');if(s)items=JSON.parse(s)}catch(e){}
+const MAX_CHARS=350000;
+const CFG=window.APP_CONFIG||{};
+let mode='none',accessCode='';
+try{accessCode=localStorage.getItem('access-code')||''}catch(e){}
+async function callAI(input,task){
+  if(mode==='artifact')return sample(input,task==='check'?{modelTier:'complex',cache:false}:{cache:false});
+  if(mode!=='relay')throw{code:'not_granted'};
+  const messages=typeof input==='string'?[{role:'user',content:input}]:input;
+  let res;
+  try{res=await fetch(CFG.workerUrl,{method:'POST',headers:{'Content-Type':'application/json','X-Access-Code':accessCode},body:JSON.stringify({task,messages})})}
+  catch(e){throw{code:'network'}}
+  const j=await res.json().catch(()=>({}));
+  if(res.status===401){accessCode='';try{localStorage.removeItem('access-code')}catch(e){}showCodebar('접속코드가 맞지 않습니다');throw{code:'not_granted'}}
+  if(res.status===429)throw{code:'rate_limited',message:j.error};
+  if(!res.ok)throw{code:'server',message:j.error};
+  return{text:j.text||''};
+}
+function errMsg(err,fallback){
+  if(!err)return fallback;
+  if(err.code==='rate_limited')return err.message||'요청이 많습니다. 잠시 후 다시 시도해 주세요.';
+  if(err.code==='not_granted')return mode==='relay'?'접속코드를 입력해 주세요.':'Claude 호출 권한이 허용되지 않았습니다.';
+  if(err.code==='network')return '중계 서버에 연결하지 못했습니다.';
+  if(err.code==='server'&&err.message)return '서버 오류: '+err.message;
+  return fallback;
+}
+function showCodebar(msg){$('#codebar').style.display='flex';$('#codemsg').textContent=msg||'';updBtns()}
+let docs=[],cur=-1,sample=null,busy=false,scale=1,fitMode=true,renderTok=0,pendingHL=null;
+if(window.pdfjsLib){pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js'}
+class B64CMap{constructor(){}async fetch({name}){const r=await fetch('cmaps/'+encodeURIComponent(name)+'.b64.txt');if(!r.ok)throw new Error('cmap '+name);const t=(await r.text()).trim();const b=atob(t),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return{cMapData:u,compressionType:1}}}
+
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),1800)}
+function now(){const d=new Date();return d.toLocaleString('ko-KR',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})}
+const D=()=>docs[cur];
+
+async function addDoc(name,data){
+  const pdf=await pdfjsLib.getDocument({data,CMapReaderFactory:B64CMap,isEvalSupported:false}).promise;
+  const d={name,pdf,pages:null,page:1,chat:[],ck:null};docs.push(d);
+  cur=docs.length-1;renderTabs();fitMode=true;await showPage(1);renderChat();renderCk();updBtns();
+  const pages=[];
+  for(let i=1;i<=pdf.numPages;i++){
+    const tc=await(await pdf.getPage(i)).getTextContent();
+    pages.push(tc.items.map(it=>it.str+(it.hasEOL?'\n':'')).join('').replace(/[ \t]+\n/g,'\n'));
+  }
+  d.pages=pages;updBtns();
+  if(!pages.join('').trim())toast('텍스트가 없는 PDF(스캔본)입니다. AI 검토는 텍스트 PDF만 됩니다.');
+}
+function renderTabs(){
+  $('#tabs').innerHTML=docs.map((d,i)=>`<button class="tab${i===cur?' on':''}" data-i="${i}" title="${esc(d.name)}">${esc(d.name)}</button>`).join('');
+}
+$('#tabs').addEventListener('click',async e=>{const b=e.target.closest('.tab');if(!b)return;cur=+b.dataset.i;renderTabs();await showPage(D().page);renderChat();renderCk()});
+
+async function showPage(n,hl){
+  const d=D();if(!d)return;n=Math.max(1,Math.min(d.pdf.numPages,n|0||1));d.page=n;
+  $('#pgno').value=n;$('#pgtot').textContent='/ '+d.pdf.numPages;
+  const tok=++renderTok;const page=await d.pdf.getPage(n);if(tok!==renderTok)return;
+  const stage=$('#stage');const base=page.getViewport({scale:1});
+  if(fitMode)scale=Math.max(.4,Math.min(3,(stage.clientWidth-36)/base.width));
+  $('#zv').textContent=Math.round(scale*100)+'%';
+  const vp=page.getViewport({scale});const dpr=window.devicePixelRatio||1;
+  const box=document.createElement('div');box.className='pagebox';box.style.width=vp.width+'px';box.style.height=vp.height+'px';
+  const cv=document.createElement('canvas');cv.width=Math.floor(vp.width*dpr);cv.height=Math.floor(vp.height*dpr);cv.style.width=vp.width+'px';cv.style.height=vp.height+'px';
+  const tl=document.createElement('div');tl.className='textLayer';tl.style.setProperty('--scale-factor',scale);
+  box.append(cv,tl);
+  await page.render({canvasContext:cv.getContext('2d'),viewport:vp,transform:dpr!==1?[dpr,0,0,dpr,0,0]:null}).promise;
+  if(tok!==renderTok)return;
+  stage.replaceChildren(box);
+  const textDivs=[];
+  try{await pdfjsLib.renderTextLayer({textContentSource:await page.getTextContent(),container:tl,viewport:vp,textDivs}).promise}catch(e){}
+  if(tok!==renderTok)return;
+  if(hl)highlight(textDivs,hl);
+}
+function norm(s){return String(s||'').replace(/[\s"'“”‘’「」『』]/g,'')}
+function highlight(divs,quote){
+  let all='',map=[];divs.forEach((el,i)=>{const t=norm(el.textContent);all+=t;for(let k=0;k<t.length;k++)map.push(i)});
+  const q=norm(quote);if(!q)return;
+  let idx=-1,len=q.length;
+  for(const L of [q.length,40,24,14,8]){const sub=q.slice(0,Math.min(L,q.length));idx=all.indexOf(sub);if(idx>=0){len=L>=q.length?q.length:Math.min(q.length,all.length-idx);break}}
+  if(idx<0)return;
+  const hit=new Set();for(let k=idx;k<Math.min(idx+len,map.length);k++)hit.add(map[k]);
+  let first=null;hit.forEach(i=>{divs[i].classList.add('hl');first=first||divs[i]});
+  if(first)first.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+}
+function goSrc(s){
+  const d=D();if(!d||!s)return;let p=+s.page||1;
+  if(d.pages&&s.quote){const k=norm(s.quote).slice(0,14);const has=i=>d.pages[i-1]!=null&&norm(d.pages[i-1]).includes(k);
+    if(!has(p)){const alt=[p-1,p+1].concat(d.pages.map((_,i)=>i+1)).find(has);if(alt)p=alt}}
+  showPage(p,s.quote);
+}
+
+$('#prev').onclick=()=>showPage(D()?.page-1);$('#next').onclick=()=>showPage(D()?.page+1);
+$('#pgno').addEventListener('change',e=>showPage(+e.target.value));
+$('#zin').onclick=()=>{fitMode=false;scale=Math.min(3,scale+.15);showPage(D()?.page)};
+$('#zout').onclick=()=>{fitMode=false;scale=Math.max(.4,scale-.15);showPage(D()?.page)};
+$('#fit').onclick=()=>{fitMode=true;showPage(D()?.page)};
+let rz;const ro=new ResizeObserver(()=>{if(!fitMode||!D())return;clearTimeout(rz);rz=setTimeout(()=>showPage(D().page),200)});ro.observe($('#stage'));
+document.addEventListener('keydown',e=>{if(e.target.closest('textarea,input,select'))return;if(e.key==='ArrowLeft'||e.key==='PageUp')showPage(D()?.page-1);if(e.key==='ArrowRight'||e.key==='PageDown')showPage(D()?.page+1)});
+
+$('#file').addEventListener('change',async e=>{
+  for(const f of e.target.files){try{await addDoc(f.name,new Uint8Array(await f.arrayBuffer()))}catch(err){toast(f.name+' 을(를) 열 수 없습니다')}}
+  e.target.value='';
+});
+
+function docText(d){
+  let s=d.pages.map((t,i)=>`=== 페이지 ${i+1} ===\n${t}`).join('\n\n');
+  if(s.length>MAX_CHARS){s=s.slice(0,MAX_CHARS);toast('문서가 길어 앞부분만 검토합니다')}
+  return s;
+}
+function preamble(d){
+  return `당신은 한국 건설회사 법무팀의 계약서 검토 보조자입니다. 아래 계약서 원문(페이지별 텍스트)에만 근거해 답하십시오.
+- 검토 관점: ${$('#persp').value}
+- 원문에서 확인되지 않는 내용은 추측하지 말고 "계약서에서 확인되지 않습니다"라고 답하십시오.
+- 법령·판례를 언급할 때는 조문 번호가 확실한 경우에만 쓰고, 확실하지 않으면 법령명만 쓰십시오.
+- quote는 해당 페이지 원문에서 글자 그대로 복사한 20~80자 구절이어야 합니다(요약·변형 금지).
+- page는 "=== 페이지 N ===" 표시의 N입니다.
+
+[계약서: ${d.name}]
+${docText(d)}`;
+}
+function parseJSON(t){t=String(t||'').replace(/```(?:json)?/g,'');const a=t.indexOf('{'),b=t.lastIndexOf('}');return JSON.parse(t.slice(a,b+1))}
+
+// ---------- 질의응답 ----------
+const SUGG=['지체상금 상한이 있나요?','하자담보책임기간은 공종별로 몇 년인가요?','분쟁해결 관할법원과 준거법은?','기성대가 지급이 유예될 수 있는 조건은?','수급인에게 불리한 조항 3개만 꼽아 주세요'];
+function renderChat(){
+  const d=D();const log=$('#log');
+  if(!d){log.innerHTML='';return}
+  if(!d.chat.length){log.innerHTML=`<p class="mut">계약서 <b>${esc(d.name)}</b>에 대해 질문하세요. 답변마다 근거 조항과 페이지가 붙고, 누르면 왼쪽 원문 위치로 이동합니다.</p><div class="sugg">${SUGG.map(s=>`<button type="button" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>`;return}
+  log.innerHTML=d.chat.map((m,mi)=>{
+    if(m.role==='user')return `<div class="msg u"><div class="bub"><span class="time">${esc(m.t)}</span>${esc(m.text).replace(/\n/g,'<br>')}</div></div>`;
+    if(m.pending)return `<div class="msg a"><div class="bub"><span class="dots"></span></div></div>`;
+    if(m.err)return `<div class="msg a"><div class="bub"><span class="time">${esc(m.t)}</span>${esc(m.err)}</div></div>`;
+    const ans=esc(m.answer).replace(/\[(\d+)\]/g,(_,n)=>`<button class="cite" data-m="${mi}" data-n="${n}">${n}</button>`).replace(/\n/g,'<br>');
+    const srcs=(m.sources||[]).map(s=>`<button class="src" data-m="${mi}" data-n="${esc(s.n)}"><b>출처 ${esc(s.n)}</b> : p.${esc(s.page)} ${esc(s.clause)} <q>${esc(s.quote)}</q></button>`).join('');
+    return `<div class="msg a"><div class="bub"><span class="time">${esc(m.t)}</span>${ans}${srcs?`<div class="srcs">${srcs}</div>`:''}</div></div>`;
+  }).join('');
+  const p=$('#p-chat');p.scrollTop=p.scrollHeight;
+}
+$('#log').addEventListener('click',e=>{
+  const s=e.target.closest('[data-s]');if(s){ask(s.dataset.s);return}
+  const c=e.target.closest('.cite,.src');if(!c)return;
+  const m=D().chat[+c.dataset.m];const src=(m.sources||[]).find(x=>String(x.n)===c.dataset.n);goSrc(src);
+});
+async function ask(q){
+  const d=D();q=q.trim();if(!q||!d||busy||!aiReady())return;
+  busy=true;updBtns();showPane('chat');
+  d.chat.push({role:'user',text:q,t:now()});const pend={role:'assistant',pending:true};d.chat.push(pend);renderChat();
+  const fmt=`\n\n다음 JSON 하나로만 답하십시오(설명·코드블록 금지):\n{"answer":"한국어 답변. 각 문장 끝에 근거 번호 [1] 형태 표시. 항목이 여럿이면 1. 2. 줄바꿈 사용","sources":[{"n":1,"page":3,"clause":"제10조 제2항","quote":"원문 그대로의 구절"}]}`;
+  const msgs=[];const hist=d.chat.filter(m=>!m.pending&&!m.err);
+  hist.forEach((m,i)=>{
+    if(m.role==='user')msgs.push({role:'user',content:(i===0?preamble(d)+'\n\n질문: ':'질문: ')+m.text+fmt});
+    else msgs.push({role:'assistant',content:JSON.stringify({answer:m.answer,sources:m.sources})});
+  });
+  try{
+    const r=await callAI(msgs,'chat');const j=parseJSON(r.text);
+    Object.assign(pend,{pending:false,answer:String(j.answer||''),sources:Array.isArray(j.sources)?j.sources:[],t:now()});
+  }catch(err){
+    Object.assign(pend,{pending:false,t:now(),err:errMsg(err,'답변을 받지 못했습니다. 다시 시도해 주세요.')});
+  }
+  busy=false;updBtns();renderChat();
+}
+$('#ask').addEventListener('submit',e=>{e.preventDefault();const q=$('#q').value;$('#q').value='';ask(q)});
+$('#q').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#ask').requestSubmit()}});
+
+// ---------- 주요 조건 검토 ----------
+const RISK={'높음':'r-hi','중간':'r-md','낮음':'r-lo'};
+let editing=false;
+function renderCk(){
+  const d=D();const el=$('#ck');if(!d){el.innerHTML='';return}
+  const head=`<div class="ckhead"><h2>주요 조건 검토표</h2>
+    <button class="lbtn" id="ckEdit">${editing?'편집 닫기':'항목 편집'}</button>
+    ${d.ck&&d.ck.rows?'<button class="lbtn" id="ckCopy">표 복사(엑셀 붙여넣기용)</button>':''}
+    <button class="lbtn p" id="ckRun" ${!aiReady()||busy?'disabled':''}>${d.ck?'다시 검토':'검토 실행'}</button></div>`;
+  const edit=editing?`<div class="edit"><p class="mut">한 줄에 한 항목씩 적으세요. 이 브라우저에 저장됩니다.</p><textarea id="ckItems">${esc(items.join('\n'))}</textarea>
+    <p><button class="lbtn" id="ckSave">저장</button> <button class="lbtn" id="ckReset">기본값으로</button></p></div>`:'';
+  let body='';
+  if(!d.ck)body=`<p class="mut">법무팀 체크리스트 ${items.length}개 항목을 한 번에 검토해 표로 정리합니다. 검토 관점은 상단에서 고를 수 있습니다(현재: ${esc($('#persp').value)}).</p>`;
+  else if(d.ck.pending)body=`<p><span class="dots"></span> <span class="mut">항목이 많아 30초~1분쯤 걸립니다.</span></p>`;
+  else if(d.ck.err)body=`<p>${esc(d.ck.err)}</p>`;
+  else body=`<p class="mut">${esc(d.ck.t)} · 관점: ${esc(d.ck.persp)}</p><table class="stack"><thead><tr><th>항목</th><th>계약 내용</th><th>리스크</th><th>검토의견</th><th>근거</th></tr></thead><tbody>${
+    d.ck.rows.map((r,ri)=>`<tr><td class="item">${esc(r.item)}</td><td>${esc(r.summary)}</td><td><span class="risk ${RISK[r.risk]||'r-na'}">${esc(r.risk||'해당없음')}</span></td><td>${esc(r.opinion)}</td><td>${(r.sources||[]).map((s,si)=>`<button class="chip" data-r="${ri}" data-s="${si}" title="${esc(s.quote)}">p.${esc(s.page)} ${esc(s.clause)}</button>`).join('')}</td></tr>`).join('')
+  }</tbody></table>`;
+  el.innerHTML=head+edit+body+`<p class="note">AI 검토 결과는 초안입니다. 근거 버튼으로 원문을 확인한 뒤 최종 판단은 법무 검토자가 합니다.</p>`;
+}
+$('#ck').addEventListener('click',e=>{
+  const t=e.target;const d=D();
+  if(t.id==='ckRun')runCk();
+  else if(t.id==='ckEdit'){editing=!editing;renderCk()}
+  else if(t.id==='ckSave'){items=$('#ckItems').value.split('\n').map(s=>s.trim()).filter(Boolean);if(!items.length)items=DEF_ITEMS.slice();try{localStorage.setItem('ck-items',JSON.stringify(items))}catch(e){}editing=false;renderCk();toast('항목을 저장했습니다')}
+  else if(t.id==='ckReset'){items=DEF_ITEMS.slice();try{localStorage.removeItem('ck-items')}catch(e){}renderCk()}
+  else if(t.id==='ckCopy')copyCk();
+  else if(t.closest('.chip')){const c=t.closest('.chip');goSrc(d.ck.rows[+c.dataset.r].sources[+c.dataset.s])}
+});
+async function copyCk(){
+  const rows=D().ck.rows;const cell=s=>String(s??'').replace(/[\t\n]/g,' ');
+  const tsv=['항목\t계약 내용\t리스크\t검토의견\t근거'].concat(rows.map(r=>[r.item,r.summary,r.risk,r.opinion,(r.sources||[]).map(s=>`p.${s.page} ${s.clause}`).join(', ')].map(cell).join('\t'))).join('\n');
+  try{await navigator.clipboard.writeText(tsv);toast('복사했습니다. 엑셀에 붙여넣으세요')}catch(e){toast('복사가 막혔습니다')}
+}
+async function runCk(){
+  const d=D();if(!d||busy||!aiReady())return;
+  busy=true;updBtns();showPane('ck');const persp=$('#persp').value;d.ck={pending:true};renderCk();
+  const prompt=preamble(d)+`\n\n[요청] 아래 체크리스트 항목별로 계약서를 검토하십시오.\n${items.map((s,i)=>`${i+1}. ${s}`).join('\n')}\n
+각 항목마다: summary(계약서가 정한 내용, 수치·기간·금액 포함 1~2문장), risk(${persp} 입장에서 "높음"|"중간"|"낮음"|"해당없음"), opinion(왜 그런지와 수정·협상 제안 1~2문장. 관련 법령이 분명하면 함께), sources(근거 조항 1~3개).
+조항이 없으면 summary에 "규정 없음"을 쓰고 없는 것 자체의 리스크를 평가하십시오.
+다음 JSON 하나로만 답하십시오(설명·코드블록 금지):
+{"rows":[{"item":"지체상금","summary":"…","risk":"높음","opinion":"…","sources":[{"page":5,"clause":"제17조 제1항","quote":"원문 그대로의 구절"}]}]}`;
+  try{
+    const r=await callAI(prompt,'check');const j=parseJSON(r.text);
+    if(!Array.isArray(j.rows))throw 0;
+    d.ck={rows:j.rows,t:now(),persp};
+  }catch(err){d.ck={err:errMsg(err,'검토 결과를 받지 못했습니다. 다시 실행해 주세요.')}}
+  busy=false;updBtns();renderCk();
+}
+$('#runCk').onclick=runCk;
+$('#codebar').addEventListener('submit',e=>{e.preventDefault();const v=$('#code').value.trim();if(!v)return;accessCode=v;try{localStorage.setItem('access-code',v)}catch(er){}$('#code').value='';$('#codebar').style.display='none';updBtns();renderCk();toast('접속코드를 저장했습니다')});
+
+function showPane(p){document.querySelectorAll('.stab').forEach(b=>b.classList.toggle('on',b.dataset.p===p));document.querySelectorAll('.pane').forEach(x=>x.classList.toggle('on',x.id==='p-'+p))}
+document.querySelector('.stabs').addEventListener('click',e=>{const b=e.target.closest('.stab');if(b)showPane(b.dataset.p)});
+function aiReady(){return mode==='artifact'||(mode==='relay'&&!!accessCode)}
+function updBtns(){const ok=aiReady()&&!!D()&&!!D().pages&&!busy;$('#send').disabled=!ok;$('#runCk').disabled=!ok;const rb=$('#ckRun');if(rb)rb.disabled=!ok}
+
+(async()=>{
+  if(!window.pdfjsLib){$('#vempty').textContent='PDF 뷰어를 불러오지 못했습니다.';return}
+  try{const res=await fetch('sample_contract.pdf');if(!res.ok)throw 0;await addDoc('샘플_공사도급계약서.pdf',new Uint8Array(await res.arrayBuffer()))}
+  catch(e){$('#vempty').textContent='상단의 "PDF 올리기"로 계약서를 불러오세요.'}
+})();
+(async()=>{
+  const tries=CFG.workerUrl?5:30;for(let i=0;i<tries&&!window.claude;i++)await new Promise(r=>setTimeout(r,100));
+  try{sample=window.claude?await window.claude.use('sample'):null}catch(e){sample=null}
+  if(sample)mode='artifact';
+  else if(CFG.workerUrl){mode='relay';if(!accessCode)showCodebar()}
+  else{const b=$('#banner');b.textContent='AI 호출이 설정되지 않았습니다. config.js에 중계 서버 주소(workerUrl)를 넣어 주세요.';b.style.display='block'}
+  updBtns();renderCk();
+})();
+}
+</script>
+</body></html>
