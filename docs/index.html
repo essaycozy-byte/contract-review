@@ -44,7 +44,7 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);mi
 .textLayer{position:absolute;inset:0;overflow:hidden;line-height:1;text-align:initial;opacity:1;forced-color-adjust:none}
 .textLayer span,.textLayer br{color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0 0}
 .textLayer span.hl{background:var(--hl);border-radius:2px}
-.empty{color:var(--mut);text-align:center;margin-top:18vh;max-width:380px}
+.empty{color:var(--mut);text-align:center;margin-top:14vh;max-width:400px;border:2px dashed var(--line);border-radius:14px;padding:28px 22px;background:var(--panel)}.empty b{color:var(--ink);font-size:17px}.stage.drop{outline:3px dashed var(--sky);outline-offset:-10px}
 .side{display:flex;flex-direction:column;min-height:0;background:var(--panel)}
 .stabs{display:flex;border-bottom:1px solid var(--line)}
 .stab{flex:1;border:0;background:transparent;padding:12px;min-height:46px;border-bottom:3px solid transparent;color:var(--mut);font-weight:500}
@@ -116,7 +116,7 @@ td.item{font-weight:700;white-space:nowrap}
       <button id="zout" aria-label="축소">－</button><span class="mut" id="zv">100%</span><button id="zin" aria-label="확대">＋</button>
       <button id="fit" style="padding:0 10px">폭 맞춤</button>
     </div>
-    <div class="stage" id="stage"><p class="empty" id="vempty">샘플 계약서를 불러오는 중입니다…</p></div>
+    <div class="stage" id="stage"><div class="empty" id="vempty"><p><b>검토할 계약서 PDF를 올려 주세요</b></p><p>이 영역에 파일을 끌어다 놓거나 아래 버튼을 누르세요.</p><p><label class="lbtn p" for="file" style="display:inline-flex;align-items:center;cursor:pointer">PDF 선택</label></p><p class="mut">텍스트가 있는 PDF만 AI 검토가 됩니다(스캔본 제외).</p></div></div>
   </section>
   <section class="side">
     <div class="stabs" role="tablist">
@@ -238,6 +238,12 @@ $('#fit').onclick=()=>{fitMode=true;showPage(D()?.page)};
 let rz;const ro=new ResizeObserver(()=>{if(!fitMode||!D())return;clearTimeout(rz);rz=setTimeout(()=>showPage(D().page),200)});ro.observe($('#stage'));
 document.addEventListener('keydown',e=>{if(e.target.closest('textarea,input,select'))return;if(e.key==='ArrowLeft'||e.key==='PageUp')showPage(D()?.page-1);if(e.key==='ArrowRight'||e.key==='PageDown')showPage(D()?.page+1)});
 
+const stg=$('#stage');
+stg.addEventListener('dragover',e=>{e.preventDefault();stg.classList.add('drop')});
+stg.addEventListener('dragleave',()=>stg.classList.remove('drop'));
+stg.addEventListener('drop',async e=>{e.preventDefault();stg.classList.remove('drop');
+  for(const f of e.dataTransfer.files){if(!/\.pdf$/i.test(f.name)&&f.type!=='application/pdf'){toast('PDF 파일만 올릴 수 있습니다');continue}
+    try{await addDoc(f.name,new Uint8Array(await f.arrayBuffer()))}catch(err){toast(f.name+' 을(를) 열 수 없습니다')}}});
 $('#file').addEventListener('change',async e=>{
   for(const f of e.target.files){try{await addDoc(f.name,new Uint8Array(await f.arrayBuffer()))}catch(err){toast(f.name+' 을(를) 열 수 없습니다')}}
   e.target.value='';
@@ -362,8 +368,7 @@ function updBtns(){const ok=aiReady()&&!!D()&&!!D().pages&&!busy;$('#send').disa
 
 (async()=>{
   if(!window.pdfjsLib){$('#vempty').textContent='PDF 뷰어를 불러오지 못했습니다.';return}
-  try{const res=await fetch('sample_contract.pdf');if(!res.ok)throw 0;await addDoc('샘플_공사도급계약서.pdf',new Uint8Array(await res.arrayBuffer()))}
-  catch(e){$('#vempty').textContent='상단의 "PDF 올리기"로 계약서를 불러오세요.'}
+
 })();
 (async()=>{
   const tries=CFG.workerUrl?5:30;for(let i=0;i<tries&&!window.claude;i++)await new Promise(r=>setTimeout(r,100));
