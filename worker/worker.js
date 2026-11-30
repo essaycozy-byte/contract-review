@@ -12,7 +12,7 @@
 
 const API_URL = "https://api.anthropic.com/v1/messages";
 const MAX_INPUT_CHARS = 400000; // 문서 약 300쪽 분량
-const MAX_TOKENS = { chat: 2000, check: 8000 };
+const MAX_TOKENS = { chat: 4000, check: 8000 };
 
 export default {
   async fetch(request, env) {

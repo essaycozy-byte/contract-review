@@ -219,6 +219,7 @@ function errMsg(err,fallback){
   if(err.code==='not_granted')return mode==='relay'?'접속코드를 입력해 주세요.':'Claude 호출 권한이 허용되지 않았습니다.';
   if(err.code==='network')return '중계 서버에 연결하지 못했습니다.';
   if(err.code==='server'&&err.message)return '서버 오류: '+err.message;
+  if(err.code==='format'&&err.chat)return err.truncated?'답변이 너무 길어 잘렸습니다. 질문을 나눠서 하거나 "문제 문구만 짧게"처럼 범위를 좁혀 주세요.':'AI 답변 형식이 맞지 않았습니다. 다시 질문해 주세요.';
   if(err.code==='format')return err.truncated?'AI 답변이 너무 길어 중간에 잘렸습니다. 항목 편집에서 항목 수를 줄이거나 다시 실행해 주세요.':'AI 답변을 표로 바꾸지 못했습니다(형식 오류). 다시 실행해 주세요.';
   return fallback;
 }
@@ -391,6 +392,12 @@ function preamble(d){
 [${kind}: ${d.name}]
 ${docText(d)}`;
 }
+function readJSONString(t,i){let out='',k=i;while(k<t.length){const c=t[k];if(c==='\\'){const n=t[k+1];if(n===undefined)break;if(n==='u'){const h=t.slice(k+2,k+6);if(h.length<4)break;out+=String.fromCharCode(parseInt(h,16));k+=6;continue}out+=({n:'\n',t:'\t',r:'',b:'',f:''}[n]??n);k+=2;continue}if(c==='"')return{s:out,end:k};out+=c;k++}return{s:out,end:-1}}
+function salvageAnswer(t){t=String(t||'');const m=t.match(/"answer"\s*:\s*"/);if(!m)return'';return readJSONString(t,m.index+m[0].length).s.trim()}
+function salvageSources(t){t=String(t||'');const k=t.indexOf('"sources"');if(k<0)return[];const a=t.indexOf('[',k);if(a<0)return[];const out=[];let dep=0,st=-1,inS=false,e2=false;
+  for(let i=a+1;i<t.length;i++){const c=t[i];if(inS){if(e2)e2=false;else if(c==='\\')e2=true;else if(c==='"')inS=false;continue}if(c==='"'){inS=true;continue}
+    if(c==='{'){if(dep===0)st=i;dep++}else if(c==='}'){dep--;if(dep===0&&st>=0){try{out.push(JSON.parse(t.slice(st,i+1)))}catch(e){}st=-1}}else if(c===']'&&dep===0)break}
+  return out}
 function salvageRows(t){
   t=String(t||'');const k=t.indexOf('"rows"');if(k<0)return[];const a=t.indexOf('[',k);if(a<0)return[];
   const out=[];let dep=0,st=-1,inS=false,esc2=false;
@@ -430,15 +437,16 @@ async function ask(q){
   const d=D();q=q.trim();if(!q||!d||busy||!aiReady())return;
   busy=true;updBtns();showPane('chat');
   d.chat.push({role:'user',text:q,t:now()});const pend={role:'assistant',pending:true};d.chat.push(pend);renderChat();
-  const fmt=`\n\n다음 JSON 하나로만 답하십시오(설명·코드블록 금지):\n{"answer":"한국어 답변. 각 문장 끝에 근거 번호 [1] 형태 표시. 항목이 여럿이면 1. 2. 줄바꿈 사용","sources":[{"n":1,"page":3,"clause":"제10조 제2항","quote":"원문 그대로의 구절"}]}`;
+  const fmt=`\n\n[답변 원칙] 핵심만 간결하게(본문 800자 이내). 수정·대체 문안을 요청받으면 문서 전체를 다시 쓰지 말고, 바꿔야 할 문구만 골라 "원문: … → 수정: …" 형식으로 한 줄씩 제시하십시오(최대 10개, 위험도 높은 순).\n다음 JSON 하나로만 답하십시오(설명·코드블록 금지):\n{"answer":"한국어 답변. 각 문장 끝에 근거 번호 [1] 형태 표시. 항목이 여럿이면 1. 2. 줄바꿈 사용","sources":[{"n":1,"page":3,"clause":"제10조 제2항","quote":"원문 그대로의 구절"}]}`;
   const msgs=[];const hist=d.chat.filter(m=>!m.pending&&!m.err);
   hist.forEach((m,i)=>{
     if(m.role==='user')msgs.push({role:'user',content:(i===0?preamble(d)+'\n\n질문: ':'질문: ')+m.text+fmt});
     else msgs.push({role:'assistant',content:JSON.stringify({answer:m.answer,sources:m.sources})});
   });
   try{
-    const r=await callAI(msgs,'chat');let j;try{j=parseJSON(r.text)}catch(e){throw{code:'format',truncated:r.truncated}}
-    Object.assign(pend,{pending:false,answer:String(j.answer||''),sources:Array.isArray(j.sources)?j.sources:[],t:now()});
+    const r=await callAI(msgs,'chat');let j=null,cut=false;try{j=parseJSON(r.text)}catch(e){}
+    if(!j){const a=salvageAnswer(r.text);if(!a)throw{code:'format',truncated:r.truncated,chat:true};j={answer:a,sources:salvageSources(r.text)};cut=true}
+    Object.assign(pend,{pending:false,answer:String(j.answer||'')+(cut?'\n\n(답변이 길어 여기까지만 받았습니다. "이어서 알려 주세요"라고 하면 나머지를 받습니다.)':''),sources:Array.isArray(j.sources)?j.sources:[],t:now()});
   }catch(err){
     Object.assign(pend,{pending:false,t:now(),err:errMsg(err,'답변을 받지 못했습니다. 다시 시도해 주세요.')});
   }
