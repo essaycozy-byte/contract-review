@@ -577,7 +577,7 @@ item 값은 위 항목 이름을 그대로 쓰고, 모든 항목을 빠짐없이
 해당 내용이 없으면 summary에 "해당 내용 없음"을 쓰고, 없어서 생기는 리스크(필수 표기 누락 등)가 있으면 평가하십시오.
 다음 JSON 하나로만 답하십시오(설명·코드블록 금지):
 {"rows":[{"item":"항목 이름","summary":"…","risk":"높음","opinion":"…","laws":[{"name":"민법","article":"제398조 제2항","note":"과다한 손해배상 예정액 감액"}],"sources":[{"page":5,"clause":"제17조 제1항","quote":"원문 그대로의 구절"}]}]}`+ref.text;
-  const SIZE=9,batches=[];for(let i=0;i<items.length;i+=SIZE)batches.push(items.slice(i,i+SIZE));
+  const SIZE=6,batches=[];for(let i=0;i<items.length;i+=SIZE)batches.push(items.slice(i,i+SIZE));
   const res=await Promise.allSettled(batches.map(async list=>{
     const r=await callAI(mk(list),'check');let rows=null,cut=r.truncated;
     try{const j=parseJSON(r.text);if(Array.isArray(j.rows))rows=j.rows}catch(e){}
